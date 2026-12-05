@@ -1,0 +1,15 @@
+[browser]
+gatherUsageStats = false
+
+[server]
+headless = false
+port = 8501
+
+[theme]
+base = "light"
+primaryColor = "#3b8ad3"
+sidebarBackgroundColor = "#2C4D75"
+secondaryBackgroundColor = "#ECEFF4"
+
+textColor = "#1A1A1A"
+font = "sans serif"
