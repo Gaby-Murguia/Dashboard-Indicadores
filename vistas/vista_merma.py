@@ -1,12 +1,18 @@
 """
 Página del indicador de Merma
-✅ Estructura real: A=Supervisor, B=Desperdicio, C=Eventos, D=%, E=Costo Directo
+✅ Hover azul más intenso y resaltante
+✅ Menús de filtrado en español
+✅ Datos centrados
+✅ Columnas bloqueadas y responsivas
+✅ Lupa funcional 🔍
 """
 import streamlit as st
 import pandas as pd
 import openpyxl
 import os
 import sys
+from st_aggrid import AgGrid, GridOptionsBuilder
+from st_aggrid.shared import JsCode
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from config import CARPETA_MERMA, PATRON_ARCHIVO_MERMA
@@ -14,28 +20,17 @@ from config import CARPETA_MERMA, PATRON_ARCHIVO_MERMA
 
 @st.cache_data(ttl=60)
 def cargar_resumen_merma(ruta_archivo):
-    """Lee todas las hojas (meses) del archivo de resumen"""
     datos_completos = []
-    
     try:
         wb = openpyxl.load_workbook(ruta_archivo, data_only=True)
-        
         for nombre_hoja in wb.sheetnames:
             hoja = wb[nombre_hoja]
-            
             for fila in range(3, hoja.max_row + 1):
-                # Estructura real:
-                # A = Supervisor
-                # B = $ Desperdicio supervisor
-                # C = Eventos
-                # D = %
-                # E = Costo Directo
                 supervisor = hoja.cell(row=fila, column=1).value
                 desperdicio = hoja.cell(row=fila, column=2).value
                 eventos = hoja.cell(row=fila, column=3).value
                 porcentaje = hoja.cell(row=fila, column=4).value
                 costo = hoja.cell(row=fila, column=5).value
-                
                 if supervisor or eventos:
                     datos_completos.append({
                         "Mes": nombre_hoja,
@@ -45,20 +40,16 @@ def cargar_resumen_merma(ruta_archivo):
                         "%": porcentaje,
                         "Costo Directo": costo
                     })
-        
         wb.close()
         return pd.DataFrame(datos_completos) if datos_completos else pd.DataFrame()
-    
     except Exception as e:
         st.error(f"Error al leer archivo: {str(e)}")
         return pd.DataFrame()
 
 
 def listar_archivos_resumen():
-    """Devuelve lista de archivos de resumen disponibles"""
     if not os.path.exists(CARPETA_MERMA):
         return []
-    
     archivos = [
         archivo for archivo in os.listdir(CARPETA_MERMA)
         if archivo.lower().startswith(PATRON_ARCHIVO_MERMA) and archivo.lower().endswith(".xlsx")
@@ -70,80 +61,257 @@ def mostrar_pagina():
     st.title("📉 Merma por Supervisor")
     st.divider()
     
+    # ─── RESUMEN GENERAL ───
+    st.subheader("📊 Resumen General")
+    
     archivos = listar_archivos_resumen()
+    df = pd.DataFrame()
+    
+    if archivos:
+        archivo_temp = archivos[0]
+        ruta_temp = os.path.join(CARPETA_MERMA, archivo_temp)
+        df_preliminar = cargar_resumen_merma(ruta_temp)
+        
+        if not df_preliminar.empty:
+            total_eventos = pd.to_numeric(df_preliminar["Eventos"], errors="coerce").sum()
+            total_desperdicio = pd.to_numeric(df_preliminar["$ Desperdicio"], errors="coerce").sum()
+            total_costo = pd.to_numeric(df_preliminar["Costo Directo"], errors="coerce").sum()
+            prom_pct = pd.to_numeric(df_preliminar["%"], errors="coerce").mean()
+            
+            col1, col2, col3, col4 = st.columns(4)
+            with col1:
+                st.metric("Total Eventos", f"{int(total_eventos):,}")
+            with col2:
+                st.metric("$ Desperdicio", f"${total_desperdicio:,.0f}")
+            with col3:
+                st.metric("Costo Directo", f"${total_costo:,.0f}")
+            with col4:
+                st.metric("Promedio %", f"{prom_pct * 100:.1f}%")
+        else:
+            col1, col2, col3, col4 = st.columns(4)
+            with col1:
+                st.metric("Total Eventos", "-")
+            with col2:
+                st.metric("$ Desperdicio", "-")
+            with col3:
+                st.metric("Costo Directo", "-")
+            with col4:
+                st.metric("Promedio %", "-")
+    else:
+        col1, col2, col3, col4 = st.columns(4)
+        with col1:
+            st.metric("Total Eventos", "-")
+        with col2:
+            st.metric("$ Desperdicio", "-")
+        with col3:
+            st.metric("Costo Directo", "-")
+        with col4:
+            st.metric("Promedio %", "-")
+    
+    st.divider()
     
     if not archivos:
         st.warning("⚠️ No se encontraron archivos de resumen")
         st.info(f"Buscando en: {CARPETA_MERMA}")
         return
     
-    archivo_sel = st.selectbox("Selecciona el archivo", options=archivos)
-    ruta_archivo = os.path.join(CARPETA_MERMA, archivo_sel)
+    # Selector arriba, título abajo
+    archivo_sel = st.selectbox("📁 Archivo de resumen", options=archivos)
+    st.subheader("📋 Datos por Supervisor")
     
+    ruta_archivo = os.path.join(CARPETA_MERMA, archivo_sel)
     df = cargar_resumen_merma(ruta_archivo)
     
     if df.empty:
         st.info("📭 Sin datos para mostrar")
         return
     
-    # Filtro por mes
-    st.sidebar.subheader("Filtros")
-    meses = sorted(df["Mes"].unique())
-    meses_sel = st.sidebar.multiselect("Mes", options=meses, default=meses)
-    
-    if meses_sel:
-        df = df[df["Mes"].isin(meses_sel)]
-    
-    # Métricas
-    st.subheader("📊 Resumen General")
-    
-    total_eventos = pd.to_numeric(df["Eventos"], errors="coerce").sum()
-    total_costo = pd.to_numeric(df["Costo Directo"], errors="coerce").sum()
-    total_desperdicio = pd.to_numeric(df["$ Desperdicio"], errors="coerce").sum()
-    prom_pct = pd.to_numeric(df["%"], errors="coerce").mean()
-    
-    col1, col2, col3, col4 = st.columns(4)
-    with col1:
-        st.metric("Total Eventos", f"{int(total_eventos):,}")
-    with col2:
-        st.metric("$ Desperdicio", f"${total_desperdicio:,.0f}")
-    with col3:
-        st.metric("Costo Directo", f"${total_costo:,.2f}")
-    with col4:
-        st.metric("Promedio %", f"{prom_pct:.2f}%")
-    
-    st.divider()
-    
-    # Tabla
-    st.subheader("📋 Datos por Supervisor")
+    # ─── PREPARAR DATOS ───
     df_display = df.copy()
-    df_display["$ Desperdicio"] = pd.to_numeric(df_display["$ Desperdicio"], errors="coerce").apply(
-        lambda x: f"${x:,.0f}" if pd.notna(x) else ""
-    )
-    df_display["Costo Directo"] = pd.to_numeric(df_display["Costo Directo"], errors="coerce").apply(
-        lambda x: f"${x:,.2f}" if pd.notna(x) else ""
-    )
-    df_display["%"] = pd.to_numeric(df_display["%"], errors="coerce").apply(
-        lambda x: f"{x:.2f}%" if pd.notna(x) else ""
-    )
-    st.dataframe(df_display, use_container_width=True, hide_index=True)
+    df_display["$ Desperdicio"] = pd.to_numeric(df_display["$ Desperdicio"], errors="coerce")
+    df_display["Costo Directo"] = pd.to_numeric(df_display["Costo Directo"], errors="coerce")
+    df_display["%"] = pd.to_numeric(df_display["%"], errors="coerce") *100
     
-    # Gráficos
+    # ─── CONFIGURAR AGRID ───
+    gb = GridOptionsBuilder.from_dataframe(df_display)
+    
+    # Columnas centradas, sin redimensionamiento, ancho automático
+    gb.configure_column("Mes", filter=True, sortable=True, resizable=False, flex=1, cellStyle={"textAlign": "center"})
+    gb.configure_column("Supervisor", filter=True, sortable=True, resizable=False, flex=2, cellStyle={"textAlign": "center"})
+    gb.configure_column(
+        "$ Desperdicio", filter=True, sortable=True, resizable=False, flex=1, cellStyle={"textAlign": "center"},
+        valueFormatter=JsCode("""
+            function(p) { return p.value == null ? '' : new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 }).format(p.value); }
+        """)
+    )
+    gb.configure_column("Eventos", filter=True, sortable=True, resizable=False, flex=1, cellStyle={"textAlign": "center"})
+    gb.configure_column(
+        "%", filter=True, sortable=True, resizable=False, flex=1, cellStyle={"textAlign": "center"},
+        valueFormatter=JsCode("""
+    function(p) { return p.value == null ? '' : p.value.toFixed(1) + '%'; }
+        """)
+
+    )
+    gb.configure_column(
+        "Costo Directo", filter=True, sortable=True, resizable=False, flex=1, cellStyle={"textAlign": "center"},
+        valueFormatter=JsCode("""
+            function(p) { return p.value == null ? '' : new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 }).format(p.value); }
+        """)
+    )
+    
+    grid_options = gb.build()
+    
+    # Íconos y bloqueo de redimensionamiento
+    grid_options["icons"] = {
+        "filter": "🔍",
+        "filterActive": "🔍"
+    }
+    grid_options["suppressColumnResize"] = True
+    
+    # ✅ TRADUCCIÓN DEL MENÚ DE FILTROS AL ESPAÑOL
+    grid_options["localeText"] = {
+        "equals": "Igual a",
+        "notEqual": "Distinto de",
+        "lessThan": "Menor que",
+        "greaterThan": "Mayor que",
+        "lessThanOrEqual": "Menor o igual que",
+        "greaterThanOrEqual": "Mayor o igual que",
+        "contains": "Contiene",
+        "notContains": "No contiene",
+        "startsWith": "Comienza con",
+        "endsWith": "Termina con",
+        "andCondition": "Y",
+        "orCondition": "O",
+        "applyFilter": "Aplicar filtro",
+        "resetFilter": "Restablecer",
+        "filterOoo": "Buscar...",
+        "noMatches": "Sin coincidencias",
+        "selectAll": "Seleccionar todo",
+        "searchOoo": "Buscar...",
+        "loadingOoo": "Cargando...",
+        "blanks": "Valores vacíos",
+        "filter": "Filtrar",
+        "columns": "Columnas",
+        "pinColumn": "Anclar columna",
+        "autosizeThisColumn": "Ajustar esta columna",
+        "autosizeAllColumns": "Ajustar todas las columnas",
+        "resetColumns": "Restablecer columnas",
+        "pinLeft": "Anclar a la izquierda",
+        "pinRight": "Anclar a la derecha",
+        "unpin": "Desanclar",
+        "group": "Agrupar por esta columna",
+        "rowGroupColumns": "Columnas de agrupación",
+        "pivot": "Pivotar por esta columna",
+        "valueColumns": "Columnas de valores",
+        "pivotMode": "Modo de pivote",
+        "addGroupColumns": "Añadir columnas de agrupación",
+        "addValueColumns": "Añadir columnas de valores",
+        "addPivotColumns": "Añadir columnas de pivote",
+        "removeGroupColumns": "Eliminar columnas de agrupación",
+        "removeValueColumns": "Eliminar columnas de valores",
+        "removePivotColumns": "Eliminar columnas de pivote",
+        "toolPanel": "Panel de herramientas",
+        "sideBar": "Barra lateral",
+        "columnsToolPanel": "Columnas",
+        "filtersToolPanel": "Filtros",
+        "valueColumnsToolPanel": "Valores",
+        "pivotColumnsToolPanel": "Pivotes",
+        "groupColumnsToolPanel": "Grupos",
+        "rowGroupsToolPanel": "Grupos de filas",
+        "totalRows": "Filas totales",
+        "grandTotal": "Total general",
+        "pivotModePanelTitle": "Modo de pivote",
+        "pivotModePanelDescription": "Arrastra columnas aquí para crear informes de pivote",
+        "rowGroupColumnsPanelTitle": "Grupos de filas",
+        "rowGroupColumnsPanelGroup": "Grupos de filas",
+        "pivotColumnsPanelTitle": "Columnas de pivote",
+        "pivotColumnsPanelGroup": "Columnas de pivote",
+        "valueColumnsPanelTitle": "Valores",
+        "valueColumnsPanelGroup": "Valores",
+        "groupSelectChildren": "Seleccionar hijos",
+        "groupSelectAllChildren": "Seleccionar todos los hijos",
+        "groupDesctruct": "Desagrupar",
+        "groupDescAll": "Desagrupar todo",
+        "rowGroupPanelAddToGroup": "Añadir al grupo",
+        "rowGroupPanelRemoveFromGroup": "Quitar del grupo",
+        "rowGroupPanelMoveToTop": "Mover al inicio",
+        "rowGroupPanelMoveUp": "Subir",
+        "rowGroupPanelMoveDown": "Bajar",
+        "rowGroupPanelMoveToBottom": "Mover al final",
+        "rowGroupPanelPivotMode": "Modo de pivote",
+        "expandAll": "Expandir todo",
+        "collapseAll": "Contraer todo",
+        "toolPanelPivotMode": "Modo de pivote",
+        "toolPanelPivotModeSection": "Modo de pivote",
+        "toolPanelFields": "Campos",
+        "toolPanelFieldsSection": "Campos",
+        "toolPanelFilters": "Filtros",
+        "toolPanelFiltersSection": "Filtros",
+        "toolPanelColumns": "Columnas",
+        "toolPanelColumnsSection": "Columnas",
+        "toolPanelValues": "Valores",
+        "toolPanelValuesSection": "Valores",
+        "toolPanelRowGroups": "Grupos de filas",
+        "toolPanelRowGroupsSection": "Grupos de filas",
+        "panelPivotMode": "Modo de pivote",
+        "panelPivotModeDescription": "Activar modo de pivote para crear informes de pivote",
+        "panelFields": "Campos",
+        "panelFieldsDescription": "Arrastra campos aquí para agregarlos a la tabla",
+        "panelFilters": "Filtros",
+        "panelFiltersDescription": "Arrastra campos aquí para filtrar datos",
+        "panelColumns": "Columnas",
+        "panelColumnsDescription": "Arrastra campos aquí para cambiar el orden de las columnas",
+        "panelValues": "Valores",
+        "panelValuesDescription": "Arrastra campos aquí para calcular valores",
+        "panelRowGroups": "Grupos de filas",
+        "panelRowGroupsDescription": "Arrastra campos aquí para agrupar filas"
+    }
+    
+    # ─── ESTILO: Hover MUCHO más intenso ───
+    custom_css = {
+        ".ag-header": {"background-color": "#1e6bcb !important"},
+        ".ag-header-cell": {"color": "#ffffff !important", "font-weight": "bold", "border-right": "1px solid #cce0f5", "display": "flex !important", "align-items": "center !important", "justify-content": "center !important"},
+        ".ag-header-cell-text": {"margin": "0 auto !important"},
+        ".ag-header-icon.ag-header-cell-menu-button": {"display": "none !important"},
+        ".ag-header-icon.ag-filter-icon": {"order": "2 !important", "margin-left": "8px !important"},
+        ".ag-header-cell-resize": {"display": "none !important"},
+        ".ag-row:nth-child(even)": {"background-color": "#f0f6fc !important"},
+        ".ag-row:nth-child(odd)": {"background-color": "#ffffff !important"},
+        ".ag-cell": {"border-bottom": "1px solid #d4e3f5", "color": "#333333"},
+        ".ag-row-hover": {"background-color": "#4a90e2 !important", "color": "#ffffff !important"},  # Azul intenso + texto blanco para máximo contraste
+        ".ag-row-hover .ag-cell": {"border-bottom-color": "#2e74d4 !important"}  # Línea inferior más oscura en hover
+    }
+    
+    # ─── RENDERIZAR ───
+    AgGrid(
+        df_display,
+        gridOptions=grid_options,
+        height=400,
+        use_container_width=True,
+        allow_unsafe_jscode=True,
+        custom_css=custom_css,
+        theme="balham",
+        enable_enterprise_modules=False,
+        fit_columns_on_grid_load=True,
+        locale_text=grid_options["localeText"]
+    )
+    
     st.divider()
+    
+    # ─── GRÁFICOS ───
     st.subheader("📈 Visualización")
     
     col_a, col_b = st.columns(2)
-    
     with col_a:
         st.write("$ Desperdicio por Mes")
         df_desp = df.copy()
         df_desp["$ Desperdicio"] = pd.to_numeric(df_desp["$ Desperdicio"], errors="coerce")
         df_desp = df_desp.groupby("Mes")["$ Desperdicio"].sum().reset_index()
-        st.bar_chart(df_desp, x="Mes", y="$ Desperdicio", color="#ffaa00")
+        st.bar_chart(df_desp, x="Mes", y="$ Desperdicio", color="#1e6bcb")
     
     with col_b:
         st.write("Costo Directo por Mes")
         df_costo = df.copy()
         df_costo["Costo Directo"] = pd.to_numeric(df_costo["Costo Directo"], errors="coerce")
         df_costo = df_costo.groupby("Mes")["Costo Directo"].sum().reset_index()
-        st.bar_chart(df_costo, x="Mes", y="Costo Directo", color="#ff4b4b")
+        st.bar_chart(df_costo, x="Mes", y="Costo Directo", color="#5a9cf0")
