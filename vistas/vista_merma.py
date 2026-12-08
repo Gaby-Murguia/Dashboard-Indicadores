@@ -79,7 +79,7 @@ def mostrar_pagina():
         </style>
         """, unsafe_allow_html=True)
 
-    st.title("📉 Merma por Supervisor")
+    st.title("📉 Merma por Grupo")
     st.divider()
     
     archivos = listar_archivos_resumen()
@@ -201,7 +201,7 @@ def mostrar_pagina():
             st.metric("Promedio %", "-")
     
     st.divider()
-    st.subheader("📋 Datos por Supervisor")
+    st.subheader("📋 Datos Mensuales por Supervisor")
     
     if df.empty:
         st.info("📭 Sin datos para mostrar")
@@ -246,6 +246,18 @@ def mostrar_pagina():
         "filterActive": "🔍"
     }
     grid_options["suppressColumnResize"] = True
+
+        # ─── AJUSTE AUTOMÁTICO AL CONTRAER/EXPANDIR LA BARRA LATERAL ───
+    grid_options["onGridSizeChanged"] = JsCode("""
+        function(params) {
+            params.api.sizeColumnsToFit();
+        }
+    """)
+    grid_options["onFirstDataRendered"] = JsCode("""
+        function(params) {
+            params.api.sizeColumnsToFit();
+        }
+    """)
     
     # ✅ TRADUCCIÓN DEL MENÚ DE FILTROS AL ESPAÑOL
     grid_options["localeText"] = {
@@ -371,26 +383,71 @@ def mostrar_pagina():
         custom_css=custom_css,
         theme="balham",
         enable_enterprise_modules=False,
-        fit_columns_on_grid_load=True,
+        fit_columns_on_grid_load=False,
         locale_text=grid_options["localeText"]
     )
     
     st.divider()
     
-    # ─── GRÁFICOS ───
+        # ─── GRÁFICOS ───
+    import altair as alt
+
     st.subheader("📈 Visualización")
-    
+
+    # Mapa cronológico para ordenar meses como "ene-26", "feb-26", "mar-26", etc.
+    mapa_meses = {
+        "ene": 1, "feb": 2, "mar": 3, "abr": 4, "may": 5, "jun": 6,
+        "jul": 7, "ago": 8, "sep": 9, "oct": 10, "nov": 11, "dic": 12
+    }
+
+    def clave_cronologica(mes_str):
+        texto = str(mes_str).strip().lower()
+        partes = texto.split("-")
+        num_mes = mapa_meses.get(partes[0][:3], 99)
+        anio = int(partes[1]) if len(partes) > 1 and partes[1].isdigit() else 0
+        return (anio, num_mes)
+
+    orden_meses = sorted(df["Mes"].dropna().unique(), key=clave_cronologica)
+
     col_a, col_b = st.columns(2)
     with col_a:
         st.write("$ Desperdicio por Mes")
         df_desp = df.copy()
         df_desp["$ Desperdicio"] = pd.to_numeric(df_desp["$ Desperdicio"], errors="coerce")
-        df_desp = df_desp.groupby("Mes")["$ Desperdicio"].sum().reset_index()
-        st.bar_chart(df_desp, x="Mes", y="$ Desperdicio", color="#1e6bcb")
-    
+        df_desp = df_desp.groupby("Mes", as_index=False)["$ Desperdicio"].sum()
+
+        chart_desp = (
+            alt.Chart(df_desp)
+            .mark_bar(color="#1e6bcb", cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+            .encode(
+                x=alt.X("Mes:N", sort=orden_meses, title=None, axis=alt.Axis(labelAngle=0)),
+                y=alt.Y("$ Desperdicio:Q", title=None, axis=alt.Axis(format="$,.0f")),
+                tooltip=[
+                    alt.Tooltip("Mes:N", title="Mes"),
+                    alt.Tooltip("$ Desperdicio:Q", title="$ Desperdicio", format="$,.0f")
+                ]
+            )
+            .properties(height=320)
+        )
+        st.altair_chart(chart_desp, use_container_width=True)
+
     with col_b:
         st.write("Costo Directo por Mes")
         df_costo = df.copy()
         df_costo["Costo Directo"] = pd.to_numeric(df_costo["Costo Directo"], errors="coerce")
-        df_costo = df_costo.groupby("Mes")["Costo Directo"].sum().reset_index()
-        st.bar_chart(df_costo, x="Mes", y="Costo Directo", color="#5a9cf0")
+        df_costo = df_costo.groupby("Mes", as_index=False)["Costo Directo"].sum()
+
+        chart_costo = (
+            alt.Chart(df_costo)
+            .mark_bar(color="#5a9cf0", cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+            .encode(
+                x=alt.X("Mes:N", sort=orden_meses, title=None, axis=alt.Axis(labelAngle=0)),
+                y=alt.Y("Costo Directo:Q", title=None, axis=alt.Axis(format="$,.0f")),
+                tooltip=[
+                    alt.Tooltip("Mes:N", title="Mes"),
+                    alt.Tooltip("Costo Directo:Q", title="Costo Directo", format="$,.0f")
+                ]
+            )
+            .properties(height=320)
+        )
+        st.altair_chart(chart_costo, use_container_width=True)
