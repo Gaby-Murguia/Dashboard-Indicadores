@@ -79,7 +79,7 @@ def mostrar_pagina():
         </style>
         """, unsafe_allow_html=True)
 
-    st.title("📉 Merma por Grupo")
+    st.title("📉 Datos de Merma")
     st.divider()
     
     archivos = listar_archivos_resumen()
@@ -389,12 +389,11 @@ def mostrar_pagina():
     
     st.divider()
     
-        # ─── GRÁFICOS ───
+    # ─── GRÁFICOS ───
     import altair as alt
 
     st.subheader("📈 Visualización")
 
-    # Mapa cronológico para ordenar meses como "ene-26", "feb-26", "mar-26", etc.
     mapa_meses = {
         "ene": 1, "feb": 2, "mar": 3, "abr": 4, "may": 5, "jun": 6,
         "jul": 7, "ago": 8, "sep": 9, "oct": 10, "nov": 11, "dic": 12
@@ -402,25 +401,59 @@ def mostrar_pagina():
 
     def clave_cronologica(mes_str):
         texto = str(mes_str).strip().lower()
-        partes = texto.split("-")
-        num_mes = mapa_meses.get(partes[0][:3], 99)
-        anio = int(partes[1]) if len(partes) > 1 and partes[1].isdigit() else 0
+        abrev = texto[:3]
+        num_mes = mapa_meses.get(abrev, 99)
+        match_anio = re.search(r'(\d{2,4})', texto)
+        anio = int(match_anio.group(1)) if match_anio else 0
         return (anio, num_mes)
 
-    orden_meses = sorted(df["Mes"].dropna().unique(), key=clave_cronologica)
+    # Preparar datos numéricos limpios
+    df_graf = df.copy()
+    df_graf["Mes"] = df_graf["Mes"].astype(str).str.strip()
+    df_graf["$ Desperdicio"] = pd.to_numeric(df_graf["$ Desperdicio"], errors="coerce").fillna(0)
+    df_graf["Costo Directo"] = pd.to_numeric(df_graf["Costo Directo"], errors="coerce").fillna(0)
 
+    orden_meses = sorted(df_graf["Mes"].dropna().unique(), key=clave_cronologica)
+
+    # Agrupar sumas mensuales para las 3 gráficas
+    df_mensual = (
+        df_graf.groupby("Mes", as_index=False)[["$ Desperdicio", "Costo Directo"]]
+        .sum()
+    )
+    # Cálculo ponderado: Suma($ Desperdicio) / Suma(Costo Directo)
+    df_mensual["% Merma"] = df_mensual.apply(
+        lambda row: (row["$ Desperdicio"] / row["Costo Directo"]) if row["Costo Directo"] != 0 else 0,
+        axis=1
+    )
+
+    # ─── 1. GRÁFICA SUPERIOR: PROMEDIO MENSUAL DE MERMA (%) ───
+    st.write("% Merma Mensual (Desperdicio / Costo Directo)")
+    chart_pct = (
+        alt.Chart(df_mensual)
+        .mark_bar(color="#154c96", cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
+        .encode(
+            x=alt.X("Mes:N", sort=orden_meses, title=None, axis=alt.Axis(labelAngle=-45)),
+            y=alt.Y("% Merma:Q", title=None, axis=alt.Axis(format=".1%")),
+            tooltip=[
+                alt.Tooltip("Mes:N", title="Mes"),
+                alt.Tooltip("% Merma:Q", title="% Merma", format=".2%"),
+                alt.Tooltip("$ Desperdicio:Q", title="Total Desperdicio", format="$,.0f"),
+                alt.Tooltip("Costo Directo:Q", title="Total Costo Directo", format="$,.0f")
+            ]
+        )
+        .properties(height=300)
+    )
+    st.altair_chart(chart_pct, use_container_width=True)
+
+    # ─── 2. GRÁFICAS INFERIORES: DESPERDICIO Y COSTO DIRECTO ───
     col_a, col_b = st.columns(2)
     with col_a:
         st.write("$ Desperdicio por Mes")
-        df_desp = df.copy()
-        df_desp["$ Desperdicio"] = pd.to_numeric(df_desp["$ Desperdicio"], errors="coerce")
-        df_desp = df_desp.groupby("Mes", as_index=False)["$ Desperdicio"].sum()
-
         chart_desp = (
-            alt.Chart(df_desp)
+            alt.Chart(df_mensual)
             .mark_bar(color="#1e6bcb", cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
             .encode(
-                x=alt.X("Mes:N", sort=orden_meses, title=None, axis=alt.Axis(labelAngle=0)),
+                x=alt.X("Mes:N", sort=orden_meses, title=None, axis=alt.Axis(labelAngle=-45)),
                 y=alt.Y("$ Desperdicio:Q", title=None, axis=alt.Axis(format="$,.0f")),
                 tooltip=[
                     alt.Tooltip("Mes:N", title="Mes"),
@@ -433,15 +466,11 @@ def mostrar_pagina():
 
     with col_b:
         st.write("Costo Directo por Mes")
-        df_costo = df.copy()
-        df_costo["Costo Directo"] = pd.to_numeric(df_costo["Costo Directo"], errors="coerce")
-        df_costo = df_costo.groupby("Mes", as_index=False)["Costo Directo"].sum()
-
         chart_costo = (
-            alt.Chart(df_costo)
+            alt.Chart(df_mensual)
             .mark_bar(color="#5a9cf0", cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
             .encode(
-                x=alt.X("Mes:N", sort=orden_meses, title=None, axis=alt.Axis(labelAngle=0)),
+                x=alt.X("Mes:N", sort=orden_meses, title=None, axis=alt.Axis(labelAngle=-45)),
                 y=alt.Y("Costo Directo:Q", title=None, axis=alt.Axis(format="$,.0f")),
                 tooltip=[
                     alt.Tooltip("Mes:N", title="Mes"),

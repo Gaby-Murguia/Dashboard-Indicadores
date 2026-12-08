@@ -22,5 +22,5 @@ ANCHO_PAGINA = "wide"
 INDICADORES = [
     "Panel de Control",
     "Merma",
-    "Tiempos de Inactividad",
+    "Tiempos de Paros",
 ]
