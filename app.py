@@ -20,6 +20,11 @@ st.set_page_config(
 # Estilos personalizados — Azul mas suave
 st.markdown("""
     <style>
+
+        .block-container {
+    padding-top: 1rem !important;
+        }
+
         [data-testid="stSidebar"] {
             background: linear-gradient(180deg, #2C4D75 0%, #3D6496 100%);
             color: #FFFFFF;
