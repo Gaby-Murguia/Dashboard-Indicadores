@@ -161,7 +161,7 @@ def mostrar_pagina():
     with col_titulo:
         st.markdown("""
             <h3 style="margin: 0; padding: 0; font-size: 1.45rem; font-weight: 600; line-height: 1.2; color: #1e293b; white-space: nowrap;">
-                📊 Resumen General
+                📊 Resumen General:
             </h3>
         """, unsafe_allow_html=True)
         
@@ -251,7 +251,7 @@ def mostrar_pagina():
         with col_tit_3d:
             st.markdown("""
                 <h3 style="margin: 0; padding: 0; font-size: 1.45rem; font-weight: 600; line-height: 1.2; color: #1e293b; white-space: nowrap;">
-                    ⚠️ % de Merma por Supervisor
+                    ⚠️ % de Merma por Supervisor:
                 </h3>
             """, unsafe_allow_html=True)
 
@@ -539,7 +539,7 @@ def mostrar_pagina():
     # ─── GRÁFICOS ───
     import altair as alt
 
-    st.subheader("📈 Visualización")
+    st.subheader("📈 Desglose Anual")
 
     mapa_meses = {
         "ene": 1, "feb": 2, "mar": 3, "abr": 4, "may": 5, "jun": 6,

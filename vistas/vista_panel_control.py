@@ -79,10 +79,20 @@ def obtener_kpis_ejecutivos():
         pct_anterior = df_mes.iloc[-2]["% Merma"]
         delta_pct = pct_ultimo - pct_anterior
 
-    # Supervisor con mayor impacto en desperdicio
-    df_sup = df.groupby("Supervisor", as_index=False)["$ Desperdicio"].sum().sort_values("$ Desperdicio", ascending=False)
+    # Supervisor con mayor % de merma acumulado en el año
+    df["Supervisor"] = df["Supervisor"].astype(str).str.strip()
+    df_sup = (
+        df.groupby("Supervisor", as_index=False)[["$ Desperdicio", "Costo Directo"]]
+        .sum()
+    )
+    df_sup["% Merma Sup"] = df_sup.apply(
+        lambda r: (r["$ Desperdicio"] / r["Costo Directo"] * 100) if r["Costo Directo"] > 0 else 0.0,
+        axis=1
+    )
+    df_sup = df_sup.sort_values("% Merma Sup", ascending=False).reset_index(drop=True)
+
     top_sup = df_sup.iloc[0]["Supervisor"] if not df_sup.empty else "-"
-    top_sup_monto = df_sup.iloc[0]["$ Desperdicio"] if not df_sup.empty else 0
+    top_sup_pct = df_sup.iloc[0]["% Merma Sup"] if not df_sup.empty else 0.0
 
     return {
         "anio": anio,
@@ -94,7 +104,7 @@ def obtener_kpis_ejecutivos():
         "pct_ultimo": pct_ultimo,
         "delta_pct": delta_pct,
         "top_sup": top_sup,
-        "top_sup_monto": top_sup_monto,
+        "top_sup_pct": top_sup_pct,
     }
 
 
@@ -256,11 +266,12 @@ def mostrar_pagina():
             )
         with k4:
             st.metric(
-                label="Eventos Registrados",
-                value=f"{kpis['tot_eventos']:,}",
+                label="Mayor Promedio % Merma Anual",
+                value=f"{kpis['top_sup_pct']:.2f}%",
                 delta=f"Mayor impacto: {kpis['top_sup']}",
                 delta_color="off"
             )
+
 
         st.divider()
 
