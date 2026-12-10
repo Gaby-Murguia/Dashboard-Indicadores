@@ -278,7 +278,7 @@ def mostrar_pagina():
         <div style="padding: 5px 0;">
             <h2 style="color: #2C4D75; margin: 0;">🏠 Panel de Control</h2>
             <p style="color: #666666; font-size: 14px; margin-top: 4px;">
-                Sistema de Monitoreo y Control de Producción
+                Sistema de Monitoreo de Indicadores de Manufactura
             </p>
         </div>
         """, unsafe_allow_html=True)

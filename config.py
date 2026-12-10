@@ -15,7 +15,7 @@ PATRON_ARCHIVO_MERMA = "resumen merma"
 os.makedirs(RUTA_DATOS, exist_ok=True)
 
 # Configuracion de la aplicacion
-NOMBRE_APP = "Dashboard de Manufactura"
+NOMBRE_APP = "Dashboard Operativo de Producción"
 ANCHO_PAGINA = "wide"
 
 # Indicadores del sistema — se agregan aqui al crearlos

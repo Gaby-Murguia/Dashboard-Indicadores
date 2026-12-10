@@ -69,12 +69,39 @@ def mostrar_pagina():
     """ Estilos de vista de indicador de merma """
     st.markdown("""
         <style>
-        /* Eliminar margen superior de la página */
+        /* Compactar margen superior */
         .block-container {
             padding-top: 1rem !important;
         }
+
+        /* Animación exclusiva para la caída de los números en Resumen General */
+        @keyframes caidaNumerosMerma {
+            0% {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Aplica la caída en cascada solo al número dentro de cada tarjeta KPI */
+        div[data-testid="stHorizontalBlock"]:has(div[data-testid="stMetricValue"]) > div:nth-child(1) div[data-testid="stMetricValue"] {
+            animation: caidaNumerosMerma 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
+        }
+        div[data-testid="stHorizontalBlock"]:has(div[data-testid="stMetricValue"]) > div:nth-child(2) div[data-testid="stMetricValue"] {
+            animation: caidaNumerosMerma 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+        }
+        div[data-testid="stHorizontalBlock"]:has(div[data-testid="stMetricValue"]) > div:nth-child(3) div[data-testid="stMetricValue"] {
+            animation: caidaNumerosMerma 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.23s both;
+        }
+        div[data-testid="stHorizontalBlock"]:has(div[data-testid="stMetricValue"]) > div:nth-child(4) div[data-testid="stMetricValue"] {
+            animation: caidaNumerosMerma 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.32s both;
+        }
         </style>
-        """, unsafe_allow_html=True)
+    """, unsafe_allow_html=True)
+
 
     st.title("📉 Datos de Merma")
     st.divider()
