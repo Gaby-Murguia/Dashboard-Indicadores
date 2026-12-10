@@ -9,6 +9,18 @@ import streamlit as st
 from datetime import datetime
 from config import CARPETA_MERMA
 from vistas.vista_merma import listar_archivos_resumen, cargar_resumen_merma
+import base64
+import base64
+import mimetypes
+
+def cargar_data_uri(ruta_imagen):
+    if os.path.exists(ruta_imagen):
+        mime, _ = mimetypes.guess_type(ruta_imagen)
+        mime = mime or "image/png"
+        with open(ruta_imagen, "rb") as f:
+            b64 = base64.b64encode(f.read()).decode()
+        return f"data:{mime};base64,{b64}"
+    return None
 
 
 def obtener_fecha_es():
@@ -24,6 +36,13 @@ def obtener_fecha_es():
 def ir_a_merma():
     """Callback que cambia la vista y sincroniza el menú lateral"""
     st.session_state["menu_navegacion"] = "Merma"
+
+
+def cargar_icono_base64(ruta_imagen):
+    if os.path.exists(ruta_imagen):
+        with open(ruta_imagen, "rb") as f:
+            return base64.b64encode(f.read()).decode()
+    return ""
 
 
 def obtener_kpis_ejecutivos():
@@ -110,6 +129,29 @@ def obtener_kpis_ejecutivos():
 
 def mostrar_pagina():
     """Renderiza la pagina de inicio / panel de control"""
+    
+    ruta_icono = os.path.join("recursos", "icono_merma.gif")
+    data_uri = cargar_data_uri(ruta_icono)
+
+    if data_uri:
+        st.markdown(f"""
+        <style>
+        button[kind="secondary"] p::before {{
+            content: "";
+            display: block;
+            width: 100px;
+            height: 100px;
+            margin: 0 auto 8px auto;
+            background-image: url("{data_uri}");
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+        }}
+        </style>
+        """, unsafe_allow_html=True)
+    else:
+        st.warning(f"⚠️ No se encontró la imagen en: {os.path.abspath(ruta_icono)}")
+
 
     # Estilos uniformes + animación en cascada horizontal
     st.markdown("""
@@ -213,8 +255,22 @@ def mostrar_pagina():
         justify-content: center;
         box-sizing: border-box;
     }
+
+    /* Inserta tu imagen personalizada arriba del texto "Merma" */
+    div[data-testid="stHorizontalBlock"]:has(button[kind="secondary"]) > div:first-child button p::before {{
+        content: "";
+        display: block;
+        width: 46px;
+        height: 46px;
+        margin: 0 auto 10px auto;
+        background-image: url("data:image/png;base64,{icono_b64}");
+        background-size: contain;
+        background-repeat: no-repeat;
+        background-position: center;
+    }}
     </style>
     """, unsafe_allow_html=True)
+
     # Encabezado y fecha en una sola franja
     col_head, col_date = st.columns([2, 1])
     with col_head:
@@ -282,7 +338,7 @@ def mostrar_pagina():
 
     with col1:
         st.button(
-            "📉\n\n**Merma**\nRegistro y análisis de desperdicio",
+            "**Merma**\nRegistro y análisis de desperdicio",
             key="btn_acceso_merma",
             on_click=ir_a_merma,
             type="secondary",
