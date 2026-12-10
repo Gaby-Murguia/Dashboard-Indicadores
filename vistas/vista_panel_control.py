@@ -228,7 +228,7 @@ def mostrar_pagina():
     # ─── RESUMEN EJECUTIVO CON KPIs ───
     kpis = obtener_kpis_ejecutivos()
     if kpis:
-        st.subheader(f"📌 Resumen Ejecutivo {kpis['anio']}")
+        st.subheader(f"📌 Resumen De Merma {kpis['anio']}")
         k1, k2, k3, k4 = st.columns(4)
 
         with k1:

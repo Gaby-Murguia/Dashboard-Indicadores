@@ -61,7 +61,7 @@ def listar_archivos_resumen():
 
 def formatear_opcion(nombre_archivo):
     match = re.search(r'(20\d{2})', nombre_archivo)
-    return f"de {match.group(1)}" if match else nombre_archivo
+    return f"{match.group(1)}" if match else nombre_archivo
 
 
 def mostrar_pagina():
@@ -119,9 +119,10 @@ def mostrar_pagina():
             margin-bottom: 12px !important;
         }
         div[data-testid="stHorizontalBlock"]:has(button[kind="secondary"]) > div {
-            width: 215px !important;
+            width: auto !important;
             flex: 0 0 auto !important;
             min-width: auto !important;
+            padding-right: -2px !important;
         }
         button[kind="secondary"] {
             background: transparent !important;
@@ -200,7 +201,153 @@ def mostrar_pagina():
         with col4:
             st.metric("Promedio %", "-")
     
+
     st.divider()
+
+    # ─── GRÁFICA 3D: % DE MERMA POR SUPERVISOR (MES INTERACTIVO) ───
+    if not df.empty:
+        import altair as alt
+        import unicodedata
+
+        def quitar_acentos(texto):
+            return "".join(
+                c for c in unicodedata.normalize("NFD", str(texto).lower())
+                if unicodedata.category(c) != "Mn"
+            )
+
+        mapa_meses = {
+            "ene": 1, "feb": 2, "mar": 3, "abr": 4, "may": 5, "jun": 6,
+            "jul": 7, "ago": 8, "sep": 9, "oct": 10, "nov": 11, "dic": 12
+        }
+
+        def clave_cron_mes(m):
+            txt = str(m).strip().lower()
+            num = mapa_meses.get(txt[:3], 99)
+            m_anio = re.search(r'(\d{2,4})', txt)
+            return (int(m_anio.group(1)) if m_anio else 0, num)
+
+        df_mes_act = df.copy()
+        df_mes_act["Mes"] = df_mes_act["Mes"].astype(str).str.strip()
+        df_mes_act["Supervisor"] = df_mes_act["Supervisor"].astype(str).str.strip()
+        df_mes_act["SupNorm"] = df_mes_act["Supervisor"].apply(quitar_acentos)
+        df_mes_act["$ Desperdicio"] = pd.to_numeric(df_mes_act["$ Desperdicio"], errors="coerce").fillna(0)
+        df_mes_act["Costo Directo"] = pd.to_numeric(df_mes_act["Costo Directo"], errors="coerce").fillna(0)
+
+        meses_ord = sorted(df_mes_act["Mes"].dropna().unique(), key=clave_cron_mes)
+
+        # Reinicia al último mes si cambia el archivo/año seleccionado
+        if st.session_state.get("archivo_mes_3d_ref") != archivo_sel:
+            st.session_state["archivo_mes_3d_ref"] = archivo_sel
+            st.session_state["idx_mes_3d"] = len(meses_ord) - 1
+
+        if "idx_mes_3d" not in st.session_state or st.session_state["idx_mes_3d"] >= len(meses_ord):
+            st.session_state["idx_mes_3d"] = len(meses_ord) - 1
+
+        mes_sel = meses_ord[st.session_state["idx_mes_3d"]]
+        df_ultimo = df_mes_act[df_mes_act["Mes"] == mes_sel]
+
+        # ─── ENCABEZADO INTERACTIVO DEL MES EN UNA MISMA LÍNEA ───
+        col_tit_3d, col_mes_3d = st.columns([1, 4])
+        with col_tit_3d:
+            st.markdown("""
+                <h3 style="margin: 0; padding: 0; font-size: 1.45rem; font-weight: 600; line-height: 1.2; color: #1e293b; white-space: nowrap;">
+                    ⚠️ % de Merma por Supervisor
+                </h3>
+            """, unsafe_allow_html=True)
+
+        with col_mes_3d:
+            if st.button(mes_sel, key="btn_cambiar_mes_3d", help="Haz clic para cambiar de mes", type="secondary"):
+                st.session_state["idx_mes_3d"] = (st.session_state["idx_mes_3d"] + 1) % len(meses_ord)
+                st.rerun()
+
+        # Configuración fija en el orden y colores solicitados
+        supervisores_cfg = [
+            {"clave": "jose luis", "etiqueta": "José Luis (A)", "frente": "#2e9e5b", "lado": "#1e6e3e", "tope": "#52c47f"},
+            {"clave": "osbaldo",   "etiqueta": "Osbaldo (B)",   "frente": "#7f8c8d", "lado": "#566162", "tope": "#a3b0b1"},
+            {"clave": "polo",      "etiqueta": "Polo (C)",      "frente": "#1e6bcb", "lado": "#13478a", "tope": "#4c94eb"},
+        ]
+
+        filas_3d = []
+        for idx, cfg in enumerate(supervisores_cfg):
+            sub = df_ultimo[df_ultimo["SupNorm"].str.contains(cfg["clave"], na=False)]
+            desp = sub["$ Desperdicio"].sum()
+            costo = sub["Costo Directo"].sum()
+            pct = (desp / costo * 100) if costo > 0 else 0.0
+            filas_3d.append({
+                "Orden": idx,
+                "Supervisor": cfg["etiqueta"],
+                "Porcentaje": pct,
+                "EtiquetaPct": f"{pct:.1f}%",
+                "Desperdicio": desp,
+                "CostoDirecto": costo,
+                "ColorFrente": cfg["frente"],
+                "ColorLado": cfg["lado"],
+                "ColorTope": cfg["tope"]
+            })
+
+        df_3d = pd.DataFrame(filas_3d)
+        orden_etiquetas = [c["etiqueta"] for c in supervisores_cfg]
+        max_y = max(df_3d["Porcentaje"].max() * 1.25, 1.0)
+
+        base = alt.Chart(df_3d).encode(
+            x=alt.X("Supervisor:N", sort=orden_etiquetas, title=None, axis=alt.Axis(labelAngle=0, labelFontSize=13, labelFontWeight="bold"))
+        )
+
+        # 1. Cara lateral 3D
+        cara_lateral = base.mark_bar(
+            width=68,
+            dx=10,
+            dy=-6,
+            cornerRadiusTopRight=4
+        ).encode(
+            y=alt.Y("Porcentaje:Q", scale=alt.Scale(domain=[0, max_y]), title="% Merma"),
+            color=alt.Color("ColorLado:N", scale=None)
+        )
+
+        # 2. Cara frontal principal
+        cara_frontal = base.mark_bar(
+            width=68,
+            cornerRadiusTopLeft=3,
+            cornerRadiusTopRight=3
+        ).encode(
+            y=alt.Y("Porcentaje:Q", scale=alt.Scale(domain=[0, max_y])),
+            color=alt.Color("ColorFrente:N", scale=None),
+            tooltip=[
+                alt.Tooltip("Supervisor:N", title="Supervisor"),
+                alt.Tooltip("Porcentaje:Q", title="% Merma", format=".2f"),
+                alt.Tooltip("Desperdicio:Q", title="$ Desperdicio", format="$,.0f"),
+                alt.Tooltip("CostoDirecto:Q", title="Costo Directo", format="$,.0f")
+            ]
+        )
+
+        # 3. Bisel superior iluminado
+        bisel_superior = base.mark_tick(
+            width=68,
+            thickness=5,
+            dy=-2
+        ).encode(
+            y=alt.Y("Porcentaje:Q", scale=alt.Scale(domain=[0, max_y])),
+            color=alt.Color("ColorTope:N", scale=None)
+        )
+
+        # 4. Etiqueta numérica flotando encima de cada barra
+        etiquetas_valor = base.mark_text(
+            dy=-16,
+            dx=4,
+            fontSize=14,
+            fontWeight="bold",
+            color="#1e293b"
+        ).encode(
+            y=alt.Y("Porcentaje:Q", scale=alt.Scale(domain=[0, max_y])),
+            text="EtiquetaPct:N"
+        )
+
+        chart_3d = (cara_lateral + cara_frontal + bisel_superior + etiquetas_valor).properties(height=310)
+        st.altair_chart(chart_3d, use_container_width=True)
+
+        st.divider()
+
+
     st.subheader("📋 Datos Mensuales por Supervisor")
     
     if df.empty:
