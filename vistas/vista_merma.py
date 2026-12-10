@@ -104,6 +104,7 @@ def mostrar_pagina():
 
 
     st.title("📉 Datos de Merma")
+
     st.divider()
     
     archivos = listar_archivos_resumen()

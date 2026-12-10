@@ -12,6 +12,7 @@ from vistas.vista_merma import listar_archivos_resumen, cargar_resumen_merma
 import base64
 import base64
 import mimetypes
+from gestor_actualizaciones import obtener_fecha_actualizacion
 
 def cargar_data_uri(ruta_imagen):
     if os.path.exists(ruta_imagen):
@@ -283,9 +284,10 @@ def mostrar_pagina():
         </div>
         """, unsafe_allow_html=True)
     with col_date:
+        fecha_merma = obtener_fecha_actualizacion("merma")
         st.markdown(f"""
         <div style="text-align: right; color: #666666; font-size: 13px; padding-top: 18px;">
-            📅 {obtener_fecha_es()}
+            🔄 Actualizado: <b>{fecha_merma}</b>
         </div>
         """, unsafe_allow_html=True)
 
