@@ -7,6 +7,13 @@ from config import INDICADORES
 
 def cargar_vista(nombre_vista: str):
     """Carga y muestra la vista seleccionada"""
+    # Si el usuario viene de otra pestaña, reinicia los selectores de Merma al año y mes actual
+    if st.session_state.get("vista_anterior") != nombre_vista:
+        st.session_state.pop("idx_archivo_merma", None)
+        st.session_state.pop("idx_mes_3d", None)
+        st.session_state.pop("archivo_mes_3d_ref", None)
+        st.session_state["vista_anterior"] = nombre_vista
+
     if nombre_vista == "Panel de Control":
         from vistas.vista_panel_control import mostrar_pagina
         mostrar_pagina()

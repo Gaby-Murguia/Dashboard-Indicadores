@@ -73,9 +73,6 @@ def mostrar_pagina():
         .block-container {
             padding-top: 1rem !important;
         }
-
-        /* Si quieres aún más compacto, usa este: */
-        /* .block-container { padding-top: 0rem !important; } */
         </style>
         """, unsafe_allow_html=True)
 
