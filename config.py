@@ -29,6 +29,7 @@ ANCHO_PAGINA = "wide"
 INDICADORES = [
     "Panel de Control",
     "Merma",
+    "Defectos de Impresión",
 ]
 
 # ==================================================
@@ -76,3 +77,13 @@ NOMBRES_HOJAS_MESES = {
     "11": "NOV",
     "12": "DIC"
 }
+
+# ==================================================
+# CONFIGURACIÓN — LECTOR DE DEFECTOS DE IMPRESIÓN
+# ==================================================
+TITULO_TABLA_DEFECTOS = "Defectos"
+COL_INICIO_BUSQUEDA_DEFECTOS = 66   # Columna BN = 66 en Excel
+COL_FIN_BUSQUEDA_DEFECTOS = 85      # Rango seguro a partir de BN
+FILA_INICIO_DEFECTOS_DESTINO = 2    # Fila donde empiezan los datos en resumen merma
+COL_INICIO_DEFECTOS_DESTINO = 7     # Columna G = 7 (ajusta a 6 si empieza en F, o 8 si en H)
+
