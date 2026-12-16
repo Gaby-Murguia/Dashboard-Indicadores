@@ -13,8 +13,6 @@ import openpyxl
 import os
 import sys
 import re
-from st_aggrid import AgGrid, GridOptionsBuilder
-from st_aggrid.shared import JsCode
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from config import CARPETA_MERMA, PATRON_ARCHIVO_MERMA
@@ -65,6 +63,9 @@ def formatear_opcion(nombre_archivo):
 
 
 def mostrar_pagina():
+
+    from st_aggrid import AgGrid, GridOptionsBuilder
+    from st_aggrid.shared import JsCode
 
     """ Estilos de vista de indicador de merma """
     st.markdown("""

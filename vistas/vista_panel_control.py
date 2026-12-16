@@ -4,16 +4,17 @@ Empresa: Etiquetas Electrónicas de Occidente S.A. de C.V.
 """
 import os
 import re
+import base64
+import mimetypes
 import pandas as pd
 import streamlit as st
 from datetime import datetime
 from config import CARPETA_MERMA
 from vistas.vista_merma import listar_archivos_resumen, cargar_resumen_merma
-import base64
-import base64
-import mimetypes
 from gestor_actualizaciones import obtener_fecha_actualizacion
 
+
+@st.cache_data
 def cargar_data_uri(ruta_imagen):
     if os.path.exists(ruta_imagen):
         mime, _ = mimetypes.guess_type(ruta_imagen)
