@@ -1,79 +1,107 @@
 """
-Controlador de vistas y menú lateral con desglose en cascada usando st.radio
+Navegacion y control de las paginas
 """
 import streamlit as st
+import streamlit.components.v1 as components
 from config import INDICADORES
 
+def cargar_vista(nombre_vista: str):
+    """Carga y muestra la vista seleccionada"""
+    cambio_de_vista = st.session_state.get("vista_anterior") != nombre_vista
 
-def mostrar_menu():
-    with st.sidebar:
-        st.markdown("### 📊 Navegación")
+    if cambio_de_vista:
+        # Reinicia filtros de Merma
+        st.session_state.pop("idx_archivo_merma", None)
+        st.session_state.pop("idx_mes_3d", None)
+        st.session_state.pop("archivo_mes_3d_ref", None)
+        # Reinicia filtros de Defectos de Impresión
+        st.session_state.pop("def_anio", None)
+        st.session_state.pop("def_mes", None)
+        st.session_state["forzar_ultimo_mes"] = True
+        st.session_state["vista_anterior"] = nombre_vista
 
-        if "menu_seleccion" not in st.session_state:
-            st.session_state["menu_seleccion"] = "Panel de Control"
-
-        actual = st.session_state["menu_seleccion"]
-
-        # Construye las opciones del radio dinámicamente para el efecto en cascada
-        opciones_menu = []
-        for item in INDICADORES:
-            if item == "Defectos de Impresión":
-                continue
-            opciones_menu.append(item)
-
-            # Si Merma o su subpanel están seleccionados, desglosa el subnivel debajo
-            if item == "Merma" and actual in ("Merma", "Defectos de Impresión"):
-                opciones_menu.append("↳ Defectos de Impresión")
-
-        valor_radio = "↳ Defectos de Impresión" if actual == "Defectos de Impresión" else actual
-        if valor_radio not in opciones_menu:
-            valor_radio = "Panel de Control"
-
-        # Estilo sutil de sangría para el subelemento en cascada dentro del radiogroup
-        st.markdown("""
-            <style>
-                div[role="radiogroup"] label:has(input[value="↳ Defectos de Impresión"]) {
-                    margin-left: 18px !important;
-                    width: calc(100% - 18px) !important;
-                    font-size: 0.92em !important;
-                }
-            </style>
-        """, unsafe_allow_html=True)
-
-        seleccion_radio = st.radio(
-            "Navegación",
-            opciones_menu,
-            index=opciones_menu.index(valor_radio),
-            label_visibility="collapsed",
-            key="radio_navegacion_principal"
-        )
-
-        # Limpia el prefijo visual '↳ ' para guardar el nombre real de la vista
-        nueva_seleccion = seleccion_radio.replace("↳ ", "")
-
-        if nueva_seleccion != actual:
-            st.session_state["menu_seleccion"] = nueva_seleccion
-            st.session_state["forzar_ultimo_mes"] = True
-            st.rerun()
-
-    return st.session_state["menu_seleccion"]
-
-
-def cargar_vista(seleccion):
-    # Scroll suave hacia arriba al cambiar de vista
-    st.markdown(
-        "<script>window.parent.document.querySelector('section.main').scrollTo(0, 0);</script>",
-        unsafe_allow_html=True
-    )
-
-    if seleccion == "Panel de Control":
+    # 1. Primero renderiza la vista seleccionada
+    if nombre_vista == "Panel de Control":
         from vistas.vista_panel_control import mostrar_pagina
         mostrar_pagina()
-    elif seleccion == "Merma":
+    elif nombre_vista == "Merma":
         from vistas.vista_merma import mostrar_pagina
         mostrar_pagina()
-    elif seleccion == "Defectos de Impresión":
+    elif nombre_vista == "Defectos de Impresión":
         from vistas.vista_defectos_impresion import mostrar_pagina
         mostrar_pagina()
-    elif seleccion == "Tiempos de Paros":
-        st.info("🚧 Módulo de **Tiempos de Paros** en construcción.")
+    else:
+        st.info(f"Vista '{nombre_vista}' en construccion")
+
+    # 2. Después de renderizar, sube el scroll de todos los contenedores al inicio
+    if cambio_de_vista:
+        components.html(
+            f"""
+            <script>
+                function subirAlInicio() {{
+                    const doc = window.parent.document;
+                    const selectores = [
+                        'section.main',
+                        '[data-testid="stMain"]',
+                        '[data-testid="stAppViewContainer"]',
+                        '.main'
+                    ];
+                    selectores.forEach(sel => {{
+                        const el = doc.querySelector(sel);
+                        if (el) el.scrollTop = 0;
+                    }});
+                    window.parent.scrollTo(0, 0);
+                }}
+                // Ejecuta al instante y repite tras 100ms por si AgGrid termina de cargar después
+                subirAlInicio();
+                setTimeout(subirAlInicio, 100);
+                // vista: {nombre_vista}
+            </script>
+            """,
+            height=0
+        )
+
+def mostrar_menu():
+    """Muestra la barra lateral con el menu de indicadores en cascada"""
+    st.sidebar.title("Indicadores")
+
+    if "menu_navegacion" not in st.session_state:
+        st.session_state["menu_navegacion"] = INDICADORES[0]
+
+    # Normaliza si algún botón externo (como Panel de Control) asignó el nombre limpio
+    actual = str(st.session_state["menu_navegacion"]).replace("↳ ", "")
+
+    # Construye las opciones desplegando el subpanel en cascada bajo Merma
+    opciones_menu = []
+    for item in INDICADORES:
+        if item == "Defectos de Impresión":
+            continue
+        opciones_menu.append(item)
+
+        if item == "Merma" and actual in ("Merma", "Defectos de Impresión"):
+            opciones_menu.append("↳ Defectos de Impresión")
+
+    # Sincroniza el valor visual del radio con el estado real
+    valor_radio = "↳ Defectos de Impresión" if actual == "Defectos de Impresión" else actual
+    if valor_radio not in opciones_menu:
+        valor_radio = INDICADORES[0]
+    st.session_state["menu_navegacion"] = valor_radio
+
+    # Sangría visual para el subpanel en cascada
+    st.sidebar.markdown("""
+        <style>
+            div[role="radiogroup"] label:has(input[value="↳ Defectos de Impresión"]) {
+                margin-left: 18px !important;
+                width: calc(100% - 18px) !important;
+                font-size: 0.92em !important;
+            }
+        </style>
+    """, unsafe_allow_html=True)
+
+    seleccion = st.sidebar.radio(
+        "Selecciona un indicador",
+        options=opciones_menu,
+        key="menu_navegacion"
+    )
+
+    return seleccion.replace("↳ ", "")
