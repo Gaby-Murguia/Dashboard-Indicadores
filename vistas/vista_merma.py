@@ -1,25 +1,17 @@
-"""
-Página del indicador de Merma
-✅ Hover azul más intenso y resaltante
-✅ Menús de filtrado en español
-✅ Datos centrados
-✅ Columnas bloqueadas y responsivas
-✅ Lupa funcional 🔍
-✅ Selector de año integrado en el título sin bordes ni fondo
-"""
 import streamlit as st
 import pandas as pd
 import openpyxl
 import os
 import sys
 import re
+import unicodedata
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from config import CARPETA_MERMA, PATRON_ARCHIVO_MERMA
 
 
 @st.cache_data(ttl=60)
-def cargar_resumen_merma(ruta_archivo):
+def cargar_resumen_merma(ruta_archivo, marca_tiempo=None):
     datos_completos = []
     try:
         wb = openpyxl.load_workbook(ruta_archivo, data_only=True)
@@ -33,7 +25,7 @@ def cargar_resumen_merma(ruta_archivo):
                 costo = hoja.cell(row=fila, column=5).value
                 if supervisor or eventos:
                     datos_completos.append({
-                        "Mes": nombre_hoja,
+                        "Mes": str(nombre_hoja).strip(),
                         "Supervisor": supervisor,
                         "$ Desperdicio": desperdicio,
                         "Eventos": eventos,
@@ -52,7 +44,9 @@ def listar_archivos_resumen():
         return []
     archivos = [
         archivo for archivo in os.listdir(CARPETA_MERMA)
-        if archivo.lower().startswith(PATRON_ARCHIVO_MERMA) and archivo.lower().endswith(".xlsx")
+        if not archivo.startswith("~$")
+        and archivo.lower().startswith(PATRON_ARCHIVO_MERMA)
+        and archivo.lower().endswith(".xlsx")
     ]
     return sorted(archivos, reverse=True)
 
@@ -63,7 +57,7 @@ def formatear_opcion(nombre_archivo):
 
 
 def mostrar_pagina():
-
+    import altair as alt
     from st_aggrid import AgGrid, GridOptionsBuilder
     from st_aggrid.shared import JsCode
 
@@ -103,13 +97,10 @@ def mostrar_pagina():
         </style>
     """, unsafe_allow_html=True)
 
-
     st.title("📉 Datos de Merma")
 
-    st.divider()
-    
     archivos = listar_archivos_resumen()
-    
+
     if not archivos:
         st.subheader("📊 Resumen General")
         col1, col2, col3, col4 = st.columns(4)
@@ -126,269 +117,191 @@ def mostrar_pagina():
         st.info(f"Buscando en: {CARPETA_MERMA}")
         return
 
-    # ─── ESTADO PARA ALTERNAR EL ARCHIVO AL HACER CLIC ───
-    if "idx_archivo_merma" not in st.session_state or st.session_state.idx_archivo_merma >= len(archivos):
-        st.session_state.idx_archivo_merma = 0
+    # ─── MAPA DE ARCHIVOS POR AÑO Y SELECTORES SUPERIORES ───
+    mapa_archivos = {formatear_opcion(a): a for a in archivos}
+    anios_disponibles = list(mapa_archivos.keys())
 
-    archivo_sel = archivos[st.session_state.idx_archivo_merma]
-    etiqueta_anio = formatear_opcion(archivo_sel)
-
-    # ─── CSS EXCLUSIVO PARA INTEGRAR EL SELECTOR EN EL TÍTULO ───
-    st.markdown("""
-        <style>
-        div[data-testid="stHorizontalBlock"]:has(button[kind="secondary"]) {
-            display: flex !important;
-            flex-direction: row !important;
-            align-items: left !important;
-            justify-content: flex-start !important;
-            gap: 0px !important;
-            margin-bottom: 12px !important;
-        }
-        div[data-testid="stHorizontalBlock"]:has(button[kind="secondary"]) > div {
-            width: auto !important;
-            flex: 0 0 auto !important;
-            min-width: auto !important;
-            padding-right: -2px !important;
-        }
-        button[kind="secondary"] {
-            background: transparent !important;
-            background-color: transparent !important;
-            border: none !important;
-            box-shadow: none !important;
-            padding: 0 !important;
-            margin: 0 !important;
-            min-height: 0 !important;
-            height: auto !important;
-        }
-        button[kind="secondary"]:hover,
-        button[kind="secondary"]:focus,
-        button[kind="secondary"]:active {
-            background: transparent !important;
-            border: none !important;
-            box-shadow: none !important;
-        }
-        button[kind="secondary"] p {
-            font-size: 1.45rem !important;
-            font-weight: 600 !important;
-            line-height: 1.2 !important;
-            color: #3b5998 !important;
-            margin: 0 !important;
-            padding: 0 !important;
-        }
-        button[kind="secondary"]:hover p {
-            opacity: 0.75 !important;
-        }
-        </style>
-    """, unsafe_allow_html=True)
-
-    # ─── ENCABEZADO EN UNA MISMA LÍNEA ───
-    col_titulo, col_anio = st.columns([1, 4])
-    
-    with col_titulo:
-        st.markdown("""
-            <h3 style="margin: 0; padding: 0; font-size: 1.45rem; font-weight: 600; line-height: 1.2; color: #1e293b; white-space: nowrap;">
-                📊 Resumen General:
-            </h3>
-        """, unsafe_allow_html=True)
-        
+    col_anio, col_mes = st.columns([1.5, 1.5])
     with col_anio:
-        if st.button(etiqueta_anio, help="Haz clic para cambiar de año", type="secondary"):
-            st.session_state.idx_archivo_merma = (st.session_state.idx_archivo_merma + 1) % len(archivos)
-            st.rerun()
+        anio_sel = st.selectbox("📅 Año", anios_disponibles, key="merma_anio")
 
-    # ─── CARGAR DATOS DEL ARCHIVO SELECCIONADO ───
+    archivo_sel = mapa_archivos[anio_sel]
     ruta_archivo = os.path.join(CARPETA_MERMA, archivo_sel)
-    df = cargar_resumen_merma(ruta_archivo)
+    mtime = os.path.getmtime(ruta_archivo)
+    df = cargar_resumen_merma(ruta_archivo, mtime)
 
-    # ─── TARJETAS DE RESUMEN GENERAL ───
-    if not df.empty:
-        total_eventos = pd.to_numeric(df["Eventos"], errors="coerce").sum()
-        total_desperdicio = pd.to_numeric(df["$ Desperdicio"], errors="coerce").sum()
-        total_costo = pd.to_numeric(df["Costo Directo"], errors="coerce").sum()
-        prom_pct = pd.to_numeric(df["%"], errors="coerce").mean()
-        
-        col1, col2, col3, col4 = st.columns(4)
-        with col1:
-            st.metric("Total Eventos", f"{int(total_eventos):,}")
-        with col2:
-            st.metric("$ Desperdicio", f"${total_desperdicio:,.0f}")
-        with col3:
-            st.metric("Costo Directo", f"${total_costo:,.0f}")
-        with col4:
-            st.metric("Promedio %", f"{prom_pct * 100:.1f}%")
+    if df.empty:
+        st.divider()
+        st.info("📭 Sin datos para mostrar en este año")
+        return
+
+    mapa_meses = {
+        "ene": 1, "feb": 2, "mar": 3, "abr": 4, "may": 5, "jun": 6,
+        "jul": 7, "ago": 8, "sep": 9, "oct": 10, "nov": 11, "dic": 12
+    }
+
+    def clave_cronologica(mes_str):
+        texto = str(mes_str).strip().lower()
+        num_mes = mapa_meses.get(texto[:3], 99)
+        match_anio = re.search(r'(\d{2,4})', texto)
+        anio = int(match_anio.group(1)) if match_anio else 0
+        return (anio, num_mes)
+
+    meses_ord = sorted(df["Mes"].dropna().unique(), key=clave_cronologica)
+    opciones_mes = ["Todos (Acumulado Anual)"] + meses_ord
+
+    # Reinicia al último mes disponible si cambió el año o al entrar a la vista
+    if (
+        st.session_state.get("merma_anio_ref") != anio_sel
+        or st.session_state.get("forzar_ultimo_mes", False)
+        or "merma_mes" not in st.session_state
+    ):
+        st.session_state["merma_anio_ref"] = anio_sel
+        st.session_state["merma_mes"] = meses_ord[-1]
+        st.session_state["forzar_ultimo_mes"] = False
+
+    if st.session_state["merma_mes"] not in opciones_mes:
+        st.session_state["merma_mes"] = meses_ord[-1]
+
+    with col_mes:
+        mes_sel = st.selectbox("🗓️ Periodo / Mes", opciones_mes, key="merma_mes")
+
+    # Filtrado dinámico del DataFrame según el periodo seleccionado
+    if mes_sel == "Todos (Acumulado Anual)":
+        df_periodo = df.copy()
+        etiqueta_periodo = f"Acumulado {anio_sel}"
     else:
-        col1, col2, col3, col4 = st.columns(4)
-        with col1:
-            st.metric("Total Eventos", "-")
-        with col2:
-            st.metric("$ Desperdicio", "-")
-        with col3:
-            st.metric("Costo Directo", "-")
-        with col4:
-            st.metric("Promedio %", "-")
-    
+        df_periodo = df[df["Mes"] == mes_sel].copy()
+        etiqueta_periodo = mes_sel
 
     st.divider()
 
-    # ─── GRÁFICA 3D: % DE MERMA POR SUPERVISOR (MES INTERACTIVO) ───
-    if not df.empty:
-        import altair as alt
-        import unicodedata
+    # ─── ENCABEZADO Y TARJETAS DE RESUMEN GENERAL ───
+    st.subheader(f"📊 Resumen General — {etiqueta_periodo}")
 
-        def quitar_acentos(texto):
-            return "".join(
-                c for c in unicodedata.normalize("NFD", str(texto).lower())
-                if unicodedata.category(c) != "Mn"
-            )
+    total_eventos = pd.to_numeric(df_periodo["Eventos"], errors="coerce").sum()
+    total_desperdicio = pd.to_numeric(df_periodo["$ Desperdicio"], errors="coerce").sum()
+    total_costo = pd.to_numeric(df_periodo["Costo Directo"], errors="coerce").sum()
+    prom_pct = pd.to_numeric(df_periodo["%"], errors="coerce").mean()
 
-        mapa_meses = {
-            "ene": 1, "feb": 2, "mar": 3, "abr": 4, "may": 5, "jun": 6,
-            "jul": 7, "ago": 8, "sep": 9, "oct": 10, "nov": 11, "dic": 12
-        }
+    col1, col2, col3, col4 = st.columns(4)
+    with col1:
+        st.metric("Total Eventos", f"{int(total_eventos):,}")
+    with col2:
+        st.metric("$ Desperdicio", f"${total_desperdicio:,.0f}")
+    with col3:
+        st.metric("Costo Directo", f"${total_costo:,.0f}")
+    with col4:
+        st.metric("Promedio %", f"{prom_pct * 100:.1f}%")
 
-        def clave_cron_mes(m):
-            txt = str(m).strip().lower()
-            num = mapa_meses.get(txt[:3], 99)
-            m_anio = re.search(r'(\d{2,4})', txt)
-            return (int(m_anio.group(1)) if m_anio else 0, num)
+    st.divider()
+    # ─── GRÁFICA 3D: % DE MERMA POR SUPERVISOR (SINCRONIZADA CON EL PERIODO) ───
+    def quitar_acentos(texto):
+        return "".join(
+            c for c in unicodedata.normalize("NFD", str(texto).lower())
+            if unicodedata.category(c) != "Mn"
+        )
 
-        df_mes_act = df.copy()
-        df_mes_act["Mes"] = df_mes_act["Mes"].astype(str).str.strip()
-        df_mes_act["Supervisor"] = df_mes_act["Supervisor"].astype(str).str.strip()
-        df_mes_act["SupNorm"] = df_mes_act["Supervisor"].apply(quitar_acentos)
-        df_mes_act["$ Desperdicio"] = pd.to_numeric(df_mes_act["$ Desperdicio"], errors="coerce").fillna(0)
-        df_mes_act["Costo Directo"] = pd.to_numeric(df_mes_act["Costo Directo"], errors="coerce").fillna(0)
+    df_sup_act = df_periodo.copy()
+    df_sup_act["Supervisor"] = df_sup_act["Supervisor"].astype(str).str.strip()
+    df_sup_act["SupNorm"] = df_sup_act["Supervisor"].apply(quitar_acentos)
+    df_sup_act["$ Desperdicio"] = pd.to_numeric(df_sup_act["$ Desperdicio"], errors="coerce").fillna(0)
+    df_sup_act["Costo Directo"] = pd.to_numeric(df_sup_act["Costo Directo"], errors="coerce").fillna(0)
 
-        meses_ord = sorted(df_mes_act["Mes"].dropna().unique(), key=clave_cron_mes)
+    st.subheader(f"⚠️ % de Merma por Supervisor — {etiqueta_periodo}")
 
-        # Reinicia al último mes si cambia el archivo/año seleccionado
-        if st.session_state.get("archivo_mes_3d_ref") != archivo_sel:
-            st.session_state["archivo_mes_3d_ref"] = archivo_sel
-            st.session_state["idx_mes_3d"] = len(meses_ord) - 1
+    supervisores_cfg = [
+        {"clave": "jose luis", "etiqueta": "José Luis (A)", "frente": "#2e9e5b", "lado": "#1e6e3e", "tope": "#52c47f"},
+        {"clave": "osbaldo",   "etiqueta": "Osbaldo (B)",   "frente": "#7f8c8d", "lado": "#566162", "tope": "#a3b0b1"},
+        {"clave": "polo",      "etiqueta": "Polo (C)",      "frente": "#1e6bcb", "lado": "#13478a", "tope": "#4c94eb"},
+    ]
 
-        if "idx_mes_3d" not in st.session_state or st.session_state["idx_mes_3d"] >= len(meses_ord):
-            st.session_state["idx_mes_3d"] = len(meses_ord) - 1
+    filas_3d = []
+    for idx, cfg in enumerate(supervisores_cfg):
+        sub = df_sup_act[df_sup_act["SupNorm"].str.contains(cfg["clave"], na=False)]
+        desp = sub["$ Desperdicio"].sum()
+        costo = sub["Costo Directo"].sum()
+        pct = (desp / costo * 100) if costo > 0 else 0.0
+        filas_3d.append({
+            "Orden": idx,
+            "Supervisor": cfg["etiqueta"],
+            "Porcentaje": pct,
+            "EtiquetaPct": f"{pct:.1f}%",
+            "Desperdicio": desp,
+            "CostoDirecto": costo,
+            "ColorFrente": cfg["frente"],
+            "ColorLado": cfg["lado"],
+            "ColorTope": cfg["tope"]
+        })
 
-        mes_sel = meses_ord[st.session_state["idx_mes_3d"]]
-        df_ultimo = df_mes_act[df_mes_act["Mes"] == mes_sel]
+    df_3d = pd.DataFrame(filas_3d)
+    orden_etiquetas = [c["etiqueta"] for c in supervisores_cfg]
+    max_y = max(df_3d["Porcentaje"].max() * 1.25, 1.0)
 
-        # ─── ENCABEZADO INTERACTIVO DEL MES EN UNA MISMA LÍNEA ───
-        col_tit_3d, col_mes_3d = st.columns([1, 4])
-        with col_tit_3d:
-            st.markdown("""
-                <h3 style="margin: 0; padding: 0; font-size: 1.45rem; font-weight: 600; line-height: 1.2; color: #1e293b; white-space: nowrap;">
-                    ⚠️ % de Merma por Supervisor:
-                </h3>
-            """, unsafe_allow_html=True)
+    base = alt.Chart(df_3d).encode(
+        x=alt.X("Supervisor:N", sort=orden_etiquetas, title=None, axis=alt.Axis(labelAngle=0, labelFontSize=13, labelFontWeight="bold"))
+    )
 
-        with col_mes_3d:
-            if st.button(mes_sel, key="btn_cambiar_mes_3d", help="Haz clic para cambiar de mes", type="secondary"):
-                st.session_state["idx_mes_3d"] = (st.session_state["idx_mes_3d"] + 1) % len(meses_ord)
-                st.rerun()
+    cara_lateral = base.mark_bar(
+        width=68,
+        dx=10,
+        dy=-6,
+        cornerRadiusTopRight=4
+    ).encode(
+        y=alt.Y("Porcentaje:Q", scale=alt.Scale(domain=[0, max_y]), title="% Merma"),
+        color=alt.Color("ColorLado:N", scale=None)
+    )
 
-        # Configuración fija en el orden y colores solicitados
-        supervisores_cfg = [
-            {"clave": "jose luis", "etiqueta": "José Luis (A)", "frente": "#2e9e5b", "lado": "#1e6e3e", "tope": "#52c47f"},
-            {"clave": "osbaldo",   "etiqueta": "Osbaldo (B)",   "frente": "#7f8c8d", "lado": "#566162", "tope": "#a3b0b1"},
-            {"clave": "polo",      "etiqueta": "Polo (C)",      "frente": "#1e6bcb", "lado": "#13478a", "tope": "#4c94eb"},
+    cara_frontal = base.mark_bar(
+        width=68,
+        cornerRadiusTopLeft=3,
+        cornerRadiusTopRight=3
+    ).encode(
+        y=alt.Y("Porcentaje:Q", scale=alt.Scale(domain=[0, max_y])),
+        color=alt.Color("ColorFrente:N", scale=None),
+        tooltip=[
+            alt.Tooltip("Supervisor:N", title="Supervisor"),
+            alt.Tooltip("Porcentaje:Q", title="% Merma", format=".2f"),
+            alt.Tooltip("Desperdicio:Q", title="$ Desperdicio", format="$,.0f"),
+            alt.Tooltip("CostoDirecto:Q", title="Costo Directo", format="$,.0f")
         ]
+    )
 
-        filas_3d = []
-        for idx, cfg in enumerate(supervisores_cfg):
-            sub = df_ultimo[df_ultimo["SupNorm"].str.contains(cfg["clave"], na=False)]
-            desp = sub["$ Desperdicio"].sum()
-            costo = sub["Costo Directo"].sum()
-            pct = (desp / costo * 100) if costo > 0 else 0.0
-            filas_3d.append({
-                "Orden": idx,
-                "Supervisor": cfg["etiqueta"],
-                "Porcentaje": pct,
-                "EtiquetaPct": f"{pct:.1f}%",
-                "Desperdicio": desp,
-                "CostoDirecto": costo,
-                "ColorFrente": cfg["frente"],
-                "ColorLado": cfg["lado"],
-                "ColorTope": cfg["tope"]
-            })
+    bisel_superior = base.mark_tick(
+        width=68,
+        thickness=5,
+        dy=-2
+    ).encode(
+        y=alt.Y("Porcentaje:Q", scale=alt.Scale(domain=[0, max_y])),
+        color=alt.Color("ColorTope:N", scale=None)
+    )
 
-        df_3d = pd.DataFrame(filas_3d)
-        orden_etiquetas = [c["etiqueta"] for c in supervisores_cfg]
-        max_y = max(df_3d["Porcentaje"].max() * 1.25, 1.0)
+    etiquetas_valor = base.mark_text(
+        dy=-16,
+        dx=4,
+        fontSize=14,
+        fontWeight="bold",
+        color="#1e293b"
+    ).encode(
+        y=alt.Y("Porcentaje:Q", scale=alt.Scale(domain=[0, max_y])),
+        text="EtiquetaPct:N"
+    )
 
-        base = alt.Chart(df_3d).encode(
-            x=alt.X("Supervisor:N", sort=orden_etiquetas, title=None, axis=alt.Axis(labelAngle=0, labelFontSize=13, labelFontWeight="bold"))
-        )
+    chart_3d = (cara_lateral + cara_frontal + bisel_superior + etiquetas_valor).properties(height=310)
+    st.altair_chart(chart_3d, use_container_width=True)
 
-        # 1. Cara lateral 3D
-        cara_lateral = base.mark_bar(
-            width=68,
-            dx=10,
-            dy=-6,
-            cornerRadiusTopRight=4
-        ).encode(
-            y=alt.Y("Porcentaje:Q", scale=alt.Scale(domain=[0, max_y]), title="% Merma"),
-            color=alt.Color("ColorLado:N", scale=None)
-        )
+    st.divider()
 
-        # 2. Cara frontal principal
-        cara_frontal = base.mark_bar(
-            width=68,
-            cornerRadiusTopLeft=3,
-            cornerRadiusTopRight=3
-        ).encode(
-            y=alt.Y("Porcentaje:Q", scale=alt.Scale(domain=[0, max_y])),
-            color=alt.Color("ColorFrente:N", scale=None),
-            tooltip=[
-                alt.Tooltip("Supervisor:N", title="Supervisor"),
-                alt.Tooltip("Porcentaje:Q", title="% Merma", format=".2f"),
-                alt.Tooltip("Desperdicio:Q", title="$ Desperdicio", format="$,.0f"),
-                alt.Tooltip("CostoDirecto:Q", title="Costo Directo", format="$,.0f")
-            ]
-        )
+    # ─── TABLA AGGRID (FILTRADA POR EL PERIODO SELECCIONADO) ───
+    st.subheader(f"📋 Datos por Supervisor — {etiqueta_periodo}")
 
-        # 3. Bisel superior iluminado
-        bisel_superior = base.mark_tick(
-            width=68,
-            thickness=5,
-            dy=-2
-        ).encode(
-            y=alt.Y("Porcentaje:Q", scale=alt.Scale(domain=[0, max_y])),
-            color=alt.Color("ColorTope:N", scale=None)
-        )
-
-        # 4. Etiqueta numérica flotando encima de cada barra
-        etiquetas_valor = base.mark_text(
-            dy=-16,
-            dx=4,
-            fontSize=14,
-            fontWeight="bold",
-            color="#1e293b"
-        ).encode(
-            y=alt.Y("Porcentaje:Q", scale=alt.Scale(domain=[0, max_y])),
-            text="EtiquetaPct:N"
-        )
-
-        chart_3d = (cara_lateral + cara_frontal + bisel_superior + etiquetas_valor).properties(height=310)
-        st.altair_chart(chart_3d, use_container_width=True)
-
-        st.divider()
-
-
-    st.subheader("📋 Datos Mensuales por Supervisor")
-    
-    if df.empty:
-        st.info("📭 Sin datos para mostrar")
-        return
-    
-    # ─── PREPARAR DATOS ───
-    df_display = df.copy()
+    df_display = df_periodo.copy()
     df_display["$ Desperdicio"] = pd.to_numeric(df_display["$ Desperdicio"], errors="coerce")
     df_display["Costo Directo"] = pd.to_numeric(df_display["Costo Directo"], errors="coerce")
     df_display["%"] = pd.to_numeric(df_display["%"], errors="coerce") * 100
-    # ─── CONFIGURAR AGRID ───
+
     gb = GridOptionsBuilder.from_dataframe(df_display)
-    
-    # Columnas centradas, sin redimensionamiento, ancho automático
+
     gb.configure_column("Mes", filter=True, sortable=True, resizable=False, flex=1, cellStyle={"textAlign": "center"})
     gb.configure_column("Supervisor", filter=True, sortable=True, resizable=False, flex=2, cellStyle={"textAlign": "center"})
     gb.configure_column(
@@ -410,17 +323,14 @@ def mostrar_pagina():
             function(p) { return p.value == null ? '' : new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 }).format(p.value); }
         """)
     )
-    
     grid_options = gb.build()
-    
-    # Íconos y bloqueo de redimensionamiento
+
     grid_options["icons"] = {
         "filter": "🔍",
         "filterActive": "🔍"
     }
     grid_options["suppressColumnResize"] = True
 
-        # ─── AJUSTE AUTOMÁTICO AL CONTRAER/EXPANDIR LA BARRA LATERAL ───
     grid_options["onGridSizeChanged"] = JsCode("""
         function(params) {
             params.api.sizeColumnsToFit();
@@ -431,8 +341,7 @@ def mostrar_pagina():
             params.api.sizeColumnsToFit();
         }
     """)
-    
-    # ✅ TRADUCCIÓN DEL MENÚ DE FILTROS AL ESPAÑOL
+
     grid_options["localeText"] = {
         "equals": "Igual a",
         "notEqual": "Distinto de",
@@ -530,8 +439,7 @@ def mostrar_pagina():
         "panelRowGroups": "Grupos de filas",
         "panelRowGroupsDescription": "Arrastra campos aquí para agrupar filas"
     }
-    
-    # ─── ESTILO: Hover MUCHO más intenso ───
+
     custom_css = {
         ".ag-header": {"background-color": "#1e6bcb !important"},
         ".ag-header-cell": {"color": "#ffffff !important", "font-weight": "bold", "border-right": "1px solid #cce0f5", "display": "flex !important", "align-items": "center !important", "justify-content": "center !important"},
@@ -545,8 +453,7 @@ def mostrar_pagina():
         ".ag-row-hover": {"background-color": "#4a90e2 !important", "color": "#ffffff !important"},
         ".ag-row-hover .ag-cell": {"border-bottom-color": "#2e74d4 !important"}
     }
-    
-    # ─── RENDERIZAR ───
+
     AgGrid(
         df_display,
         gridOptions=grid_options,
@@ -559,47 +466,27 @@ def mostrar_pagina():
         fit_columns_on_grid_load=False,
         locale_text=grid_options["localeText"]
     )
-    
+
     st.divider()
-    
-    # ─── GRÁFICOS ───
-    import altair as alt
 
-    st.subheader("📈 Desglose Anual")
+    # ─── GRÁFICOS DE DESGLOSE ANUAL ───
+    st.subheader(f"📈 Desglose Anual ({anio_sel})")
 
-    mapa_meses = {
-        "ene": 1, "feb": 2, "mar": 3, "abr": 4, "may": 5, "jun": 6,
-        "jul": 7, "ago": 8, "sep": 9, "oct": 10, "nov": 11, "dic": 12
-    }
-
-    def clave_cronologica(mes_str):
-        texto = str(mes_str).strip().lower()
-        abrev = texto[:3]
-        num_mes = mapa_meses.get(abrev, 99)
-        match_anio = re.search(r'(\d{2,4})', texto)
-        anio = int(match_anio.group(1)) if match_anio else 0
-        return (anio, num_mes)
-
-    # Preparar datos numéricos limpios
     df_graf = df.copy()
-    df_graf["Mes"] = df_graf["Mes"].astype(str).str.strip()
     df_graf["$ Desperdicio"] = pd.to_numeric(df_graf["$ Desperdicio"], errors="coerce").fillna(0)
     df_graf["Costo Directo"] = pd.to_numeric(df_graf["Costo Directo"], errors="coerce").fillna(0)
 
     orden_meses = sorted(df_graf["Mes"].dropna().unique(), key=clave_cronologica)
 
-    # Agrupar sumas mensuales para las 3 gráficas
     df_mensual = (
         df_graf.groupby("Mes", as_index=False)[["$ Desperdicio", "Costo Directo"]]
         .sum()
     )
-    # Cálculo ponderado: Suma($ Desperdicio) / Suma(Costo Directo)
     df_mensual["% Merma"] = df_mensual.apply(
         lambda row: (row["$ Desperdicio"] / row["Costo Directo"]) if row["Costo Directo"] != 0 else 0,
         axis=1
     )
 
-    # ─── 1. GRÁFICA SUPERIOR: PROMEDIO MENSUAL DE MERMA (%) ───
     st.write("% Merma Mensual (Desperdicio / Costo Directo)")
     chart_pct = (
         alt.Chart(df_mensual)
@@ -618,7 +505,6 @@ def mostrar_pagina():
     )
     st.altair_chart(chart_pct, use_container_width=True)
 
-    # ─── 2. GRÁFICAS INFERIORES: DESPERDICIO Y COSTO DIRECTO ───
     col_a, col_b = st.columns(2)
     with col_a:
         st.write("$ Desperdicio por Mes")

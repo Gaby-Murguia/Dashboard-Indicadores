@@ -19,6 +19,9 @@ def cargar_vista(nombre_vista: str):
         st.session_state.pop("def_mes", None)
         st.session_state["forzar_ultimo_mes"] = True
         st.session_state["vista_anterior"] = nombre_vista
+        st.session_state.pop("merma_anio", None)
+        st.session_state.pop("merma_mes", None)
+
 
     # 1. Primero renderiza la vista seleccionada
     if nombre_vista == "Panel de Control":
