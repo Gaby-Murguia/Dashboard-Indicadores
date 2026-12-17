@@ -12,7 +12,6 @@ from config import CARPETA_SALIDA, TIPOS_INDICADORES
 
 import json
 
-
 def guardar_fecha_actualizacion(tipo_indicador, anio):
     """Guarda el JSON de última actualización usando CARPETA_SALIDA y TIPOS_INDICADORES de config.py"""
     cfg_indicador = TIPOS_INDICADORES.get(tipo_indicador)

@@ -4,16 +4,19 @@ Configuración general unificada — Dashboard Operativo y Cargador de Datos
 import os
 import sys
 
-# Rutas base — compatibles con entorno de desarrollo (Python) y con .exe
+# Rutas base del código fuente
 if getattr(sys, "frozen", False):
     RUTA_BASE = os.path.dirname(sys.executable)
 else:
     RUTA_BASE = os.path.dirname(os.path.abspath(__file__))
 
-RUTA_DATOS = os.path.join(RUTA_BASE, "recursos", "datos")
+# 📁 Carpeta centralizada de datos en el servidor de archivos
+RUTA_DATOS = r"\\192.168.64.2\Usuarios\Eeo\Manufactura\Indicadores\Analisis de eficiencia\Data_Dashboard_Prod"
 
-# Asegurar que la carpeta de datos exista
-os.makedirs(RUTA_DATOS, exist_ok=True)
+try:
+    os.makedirs(RUTA_DATOS, exist_ok=True)
+except Exception:
+    pass
 
 # ==================================================
 # CONFIGURACIÓN — DASHBOARD OPERATIVO
@@ -21,7 +24,10 @@ os.makedirs(RUTA_DATOS, exist_ok=True)
 CARPETA_MERMA = os.path.join(RUTA_DATOS, "INDICADORES DE MERMA")
 PATRON_ARCHIVO_MERMA = "resumen merma"
 
-os.makedirs(CARPETA_MERMA, exist_ok=True)
+try:
+    os.makedirs(CARPETA_MERMA, exist_ok=True)
+except Exception:
+    pass
 
 NOMBRE_APP = "Dashboard Operativo de Producción"
 ANCHO_PAGINA = "wide"
@@ -30,6 +36,7 @@ INDICADORES = [
     "Panel de Control",
     "Merma",
     "Defectos de Impresión",
+    "Tiempos de Paros",
 ]
 
 # ==================================================
@@ -82,8 +89,7 @@ NOMBRES_HOJAS_MESES = {
 # CONFIGURACIÓN — LECTOR DE DEFECTOS DE IMPRESIÓN
 # ==================================================
 TITULO_TABLA_DEFECTOS = "Defectos"
-COL_INICIO_BUSQUEDA_DEFECTOS = 66   # Columna BN = 66 en Excel
-COL_FIN_BUSQUEDA_DEFECTOS = 85      # Rango seguro a partir de BN
-FILA_INICIO_DEFECTOS_DESTINO = 2    # Fila donde empiezan los datos en resumen merma
-COL_INICIO_DEFECTOS_DESTINO = 7     # Columna G = 7 (ajusta a 6 si empieza en F, o 8 si en H)
-
+COL_INICIO_BUSQUEDA_DEFECTOS = 66   # Columna BN = 66
+COL_FIN_BUSQUEDA_DEFECTOS = 85
+FILA_INICIO_DEFECTOS_DESTINO = 2    # Fila 2 (debajo de encabezados en Fila 1)
+COL_INICIO_DEFECTOS_DESTINO = 7     # Columna G = 7 (G=Defecto, H=Costo, I=Eventos)
