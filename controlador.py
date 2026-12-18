@@ -71,8 +71,10 @@ def mostrar_menu():
     if "menu_navegacion" not in st.session_state:
         st.session_state["menu_navegacion"] = INDICADORES[0]
 
-    # Normaliza si algún botón externo (como Panel de Control) asignó el nombre limpio
-    actual = str(st.session_state["menu_navegacion"]).replace("↳ ", "")
+    # Normaliza el valor actual quitando el prefijo visual
+    actual = str(st.session_state["menu_navegacion"]).replace("↳ ", "").strip()
+    if actual not in INDICADORES:
+        actual = INDICADORES[0]
 
     # Construye las opciones desplegando el subpanel en cascada bajo Merma
     opciones_menu = []
@@ -84,27 +86,35 @@ def mostrar_menu():
         if item == "Merma" and actual in ("Merma", "Defectos de Impresión"):
             opciones_menu.append("↳ Defectos de Impresión")
 
-    # Sincroniza el valor visual del radio con el estado real
     valor_radio = "↳ Defectos de Impresión" if actual == "Defectos de Impresión" else actual
-    if valor_radio not in opciones_menu:
-        valor_radio = INDICADORES[0]
-    st.session_state["menu_navegacion"] = valor_radio
+    idx_actual = opciones_menu.index(valor_radio) if valor_radio in opciones_menu else 0
 
-    # Sangría visual para el subpanel en cascada
-    st.sidebar.markdown("""
-        <style>
-            div[role="radiogroup"] label:has(input[value="↳ Defectos de Impresión"]) {
-                margin-left: 18px !important;
-                width: calc(100% - 18px) !important;
-                font-size: 0.92em !important;
-            }
-        </style>
-    """, unsafe_allow_html=True)
+    if actual in ("Merma", "Defectos de Impresión"):
+        st.sidebar.markdown("""
+            <style>
+                [data-testid="stSidebar"] div[role="radiogroup"] > div:nth-child(3) {
+                    margin-left: 26px !important;
+                    transition: margin-left 0.2s ease;
+                }
+            </style>
+        """, unsafe_allow_html=True)
 
-    seleccion = st.sidebar.radio(
+    # Usa index explícito y callback para evitar que Streamlit reinicie al índice 0 al cambiar opciones
+    def _actualizar_navegacion():
+        elegido = st.session_state.get("_radio_widget_nav", INDICADORES[0])
+        st.session_state["menu_navegacion"] = str(elegido).replace("↳ ", "").strip()
+
+    st.sidebar.radio(
         "Selecciona un indicador",
         options=opciones_menu,
-        key="menu_navegacion"
+        index=idx_actual,
+        key="_radio_widget_nav",
+        on_change=_actualizar_navegacion
     )
 
-    return seleccion.replace("↳ ", "")
+    return str(st.session_state["menu_navegacion"]).replace("↳ ", "").strip()
+
+
+
+
+

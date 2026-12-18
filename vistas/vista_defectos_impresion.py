@@ -368,11 +368,29 @@ def mostrar_pagina():
         valueFormatter=JsCode("function(params) { return Number(params.value).toFixed(1) + '%'; }")
     )
 
+        # ─── A PARTIR DE AQUÍ REEMPLAZAS EL BLOQUE FINAL DE AgGrid(...) ───
+    grid_options = gb.build()
+    grid_options["suppressColumnResize"] = True
+
+    # Ajuste responsivo automático al abrir o cerrar la barra lateral
+    grid_options["onGridSizeChanged"] = JsCode("""
+        function(params) {
+            params.api.sizeColumnsToFit();
+        }
+    """)
+    grid_options["onFirstDataRendered"] = JsCode("""
+        function(params) {
+            params.api.sizeColumnsToFit();
+        }
+    """)
+
     AgGrid(
         df_tabla,
-        gridOptions=gb.build(),
+        gridOptions=grid_options,
         height=360,
-        fit_columns_on_grid_load=True,
+        use_container_width=True,
+        fit_columns_on_grid_load=False,
         allow_unsafe_jscode=True,
         theme="alpine"
     )
+
