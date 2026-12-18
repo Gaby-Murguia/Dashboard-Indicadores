@@ -221,49 +221,119 @@ def mostrar_pagina():
 
     st.altair_chart(barras + etiquetas, use_container_width=True)
 
-    # ─── GRÁFICA SECUNDARIA: TENDENCIA MENSUAL DEL AÑO ───
-    st.subheader(f"📈 Evolución Mensual de Defectos ({anio_sel})")
-    df_mensual = (
-        df.groupby(["Mes", "OrdenMes"], as_index=False)
-        .agg({"Costo": "sum", "Eventos": "sum"})
+    # ─── GRÁFICA COMBINADA POR DEFECTO INDIVIDUAL (COSTO Y EVENTOS POR MES) ───
+    st.subheader(f"📈 Evolución Mensual por Defecto — Costo vs. Eventos ({anio_sel})")
+
+    # Lista de defectos ordenada de mayor a menor costo anual
+    defectos_ordenados = (
+        df.groupby("Defecto", as_index=False)["Costo"]
+        .sum()
+        .sort_values("Costo", ascending=False)["Defecto"]
+        .tolist()
+    )
+    opciones_defecto = ["Todos (Consolidado)"] + defectos_ordenados
+
+    col_sel_def, _ = st.columns([1.5, 1.5])
+    with col_sel_def:
+        defecto_sel = st.selectbox(
+            "🔍 Seleccionar Defecto",
+            opciones_defecto,
+            index=1 if len(opciones_defecto) > 1 else 0,  # Inicia en el defecto #1 más costoso
+            key="def_evolucion_individual"
+        )
+
+    # Filtrar datos para la evolución mensual según el defecto elegido
+    if defecto_sel == "Todos (Consolidado)":
+        df_base_ev = df.copy()
+    else:
+        df_base_ev = df[df["Defecto"] == defecto_sel].copy()
+
+    # Asegurar que aparezcan todos los meses del año en orden cronológico (incluso si algún mes tuvo 0)
+    meses_base = (
+        df[["Mes", "OrdenMes"]]
+        .drop_duplicates()
         .sort_values("OrdenMes")
     )
+    df_agrupado = (
+        df_base_ev.groupby(["Mes", "OrdenMes"], as_index=False)
+        .agg({"Costo": "sum", "Eventos": "sum"})
+    )
+    df_mensual = (
+        pd.merge(meses_base, df_agrupado, on=["Mes", "OrdenMes"], how="left")
+        .fillna({"Costo": 0.0, "Eventos": 0})
+        .sort_values("OrdenMes")
+    )
+    df_mensual["Defecto"] = defecto_sel
     orden_cronologico = df_mensual["Mes"].tolist()
 
-    col_g1, col_g2 = st.columns(2)
-    with col_g1:
-        chart_costo_mes = (
-            alt.Chart(df_mensual)
-            .mark_bar(color="#2C4D75", cornerRadiusTopLeft=4, cornerRadiusTopRight=4)
-            .encode(
-                x=alt.X("Mes:N", sort=orden_cronologico, title="Mes"),
-                y=alt.Y("Costo:Q", title="Costo ($)", axis=alt.Axis(format="$,.0f")),
-                tooltip=[
-                    alt.Tooltip("Mes:N"),
-                    alt.Tooltip("Costo:Q", title="Costo ($)", format="$,.2f"),
-                    alt.Tooltip("Eventos:Q", title="Eventos", format=",d")
-                ]
-            )
-            .properties(title="Costo Mensual por Defectos ($)", height=280)
-        )
-        st.altair_chart(chart_costo_mes, use_container_width=True)
+    base_mensual = alt.Chart(df_mensual).encode(
+        x=alt.X("Mes:N", sort=orden_cronologico, title=None, axis=alt.Axis(labelAngle=0, labelFontWeight="bold"))
+    )
 
-    with col_g2:
-        chart_eventos_mes = (
-            alt.Chart(df_mensual)
-            .mark_line(point=alt.OverlayMarkDef(size=70, color="#E67E22"), color="#E67E22", strokeWidth=3)
-            .encode(
-                x=alt.X("Mes:N", sort=orden_cronologico, title="Mes"),
-                y=alt.Y("Eventos:Q", title="Cantidad de Eventos"),
-                tooltip=[
-                    alt.Tooltip("Mes:N"),
-                    alt.Tooltip("Eventos:Q", title="Eventos", format=",d"),
-                    alt.Tooltip("Costo:Q", title="Costo ($)", format="$,.2f")
-                ]
-            )
-            .properties(title="Frecuencia Mensual de Eventos", height=280)
+    # Eje Izquierdo: Barras de Costo ($)
+    barras_costo = base_mensual.mark_bar(
+        color="#2C4D75",
+        cornerRadiusTopLeft=5,
+        cornerRadiusTopRight=5,
+        opacity=0.88
+    ).encode(
+        y=alt.Y(
+            "Costo:Q",
+            title="Costo ($ MXN)",
+            axis=alt.Axis(format="$,.0f", titleColor="#2C4D75", labelColor="#2C4D75")
+        ),
+        tooltip=[
+            alt.Tooltip("Defecto:N", title="Defecto"),
+            alt.Tooltip("Mes:N", title="Mes"),
+            alt.Tooltip("Costo:Q", title="Costo ($)", format="$,.2f"),
+            alt.Tooltip("Eventos:Q", title="Eventos", format=",d")
+        ]
+    )
+
+    # Eje Derecho: Línea y Puntos de Eventos
+    linea_eventos = base_mensual.mark_line(
+        color="#E67E22",
+        strokeWidth=3.5
+    ).encode(
+        y=alt.Y(
+            "Eventos:Q",
+            title="Cantidad de Eventos",
+            axis=alt.Axis(titleColor="#E67E22", labelColor="#E67E22", grid=False)
         )
-        st.altair_chart(chart_eventos_mes, use_container_width=True)
+    )
+
+    puntos_eventos = base_mensual.mark_point(
+        color="#E67E22",
+        fill="#FFFFFF",
+        size=90,
+        strokeWidth=2.5
+    ).encode(
+        y=alt.Y("Eventos:Q", axis=None),
+        tooltip=[
+            alt.Tooltip("Defecto:N", title="Defecto"),
+            alt.Tooltip("Mes:N", title="Mes"),
+            alt.Tooltip("Eventos:Q", title="Eventos", format=",d"),
+            alt.Tooltip("Costo:Q", title="Costo ($)", format="$,.2f")
+        ]
+    )
+
+    etiquetas_eventos = base_mensual.mark_text(
+        dy=-14,
+        color="#D35400",
+        fontSize=12,
+        fontWeight="bold"
+    ).encode(
+        y=alt.Y("Eventos:Q", axis=None),
+        text=alt.Text("Eventos:Q", format=",d")
+    )
+
+    chart_combinado = (
+        alt.layer(barras_costo, linea_eventos, puntos_eventos, etiquetas_eventos)
+        .resolve_scale(y="independent")
+        .properties(height=360)
+    )
+
+    st.altair_chart(chart_combinado, use_container_width=True)
 
     # ─── TABLA DETALLADA INTERACTIVA (AGGRID) ───
     st.subheader(f"📋 Detalle de Defectos — {etiqueta_periodo}")
