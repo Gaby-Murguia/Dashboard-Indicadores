@@ -97,7 +97,7 @@ def mostrar_pagina():
     from st_aggrid import AgGrid, GridOptionsBuilder
     from st_aggrid.shared import JsCode
 
-    st.title("🗑️ Defectos de Impresión")
+    st.title("🚫Defectos de Impresión")
     st.caption("Desglose operativo por causa de defecto, impacto económico y frecuencia de eventos")
 
     archivos = listar_archivos_defectos()
@@ -161,7 +161,7 @@ def mostrar_pagina():
     k1, k2, k3 = st.columns(3)
     with k1:
         st.metric(
-            label=f"💰 Costo Total Defectos ({etiqueta_periodo})",
+            label=f"💰 $ Desperdicio Total de Defectos ({etiqueta_periodo})",
             value=f"${total_costo:,.2f}"
         )
     with k2:
@@ -173,7 +173,7 @@ def mostrar_pagina():
         st.metric(
             label="⚠️ Principal Causa de Defecto",
             value=defecto_top,
-            delta=f"{pct_top:.1f}% del costo total",
+            delta=f"{pct_top:.1f}% del Desperdicio total",
             delta_color="inverse"
         )
 
@@ -186,13 +186,13 @@ def mostrar_pagina():
     elif top_n == "Top 15 Defectos":
         df_graf = df_graf.head(15)
 
-    st.subheader(f"📊 Ranking de Defectos por Costo — {etiqueta_periodo}")
+    st.subheader(f"📊 Ranking de Defectos por Desperdicio — {etiqueta_periodo}")
 
     barras = (
         alt.Chart(df_graf)
         .mark_bar(cornerRadiusTopRight=5, cornerRadiusBottomRight=5)
         .encode(
-            x=alt.X("Costo:Q", title="Costo ($ MXN)", axis=alt.Axis(format="$,.0f")),
+            x=alt.X("Costo:Q", title="Desperdicio ($ MXN)", axis=alt.Axis(format="$,.0f")),
             y=alt.Y("Defecto:N", sort="-x", title="Tipo de Defecto"),
             color=alt.Color(
                 "Costo:Q",
@@ -201,7 +201,7 @@ def mostrar_pagina():
             ),
             tooltip=[
                 alt.Tooltip("Defecto:N", title="Defecto"),
-                alt.Tooltip("Costo:Q", title="Costo ($)", format="$,.2f"),
+                alt.Tooltip("Costo:Q", title="Desperdicio ($)", format="$,.2f"),
                 alt.Tooltip("Eventos:Q", title="Eventos", format=",d")
             ]
         )
@@ -222,7 +222,7 @@ def mostrar_pagina():
     st.altair_chart(barras + etiquetas, use_container_width=True)
 
     # ─── GRÁFICA COMBINADA POR DEFECTO INDIVIDUAL (COSTO Y EVENTOS POR MES) ───
-    st.subheader(f"📈 Evolución Mensual por Defecto — Costo vs. Eventos ({anio_sel})")
+    st.subheader(f"📈 Evolución Mensual por Defecto — $ Desperdicio vs. Eventos ({anio_sel})")
 
     # Lista de defectos ordenada de mayor a menor costo anual
     defectos_ordenados = (
@@ -279,13 +279,13 @@ def mostrar_pagina():
     ).encode(
         y=alt.Y(
             "Costo:Q",
-            title="Costo ($ MXN)",
+            title="$ Desperdicio ($ MXN)",
             axis=alt.Axis(format="$,.0f", titleColor="#2C4D75", labelColor="#2C4D75")
         ),
         tooltip=[
             alt.Tooltip("Defecto:N", title="Defecto"),
             alt.Tooltip("Mes:N", title="Mes"),
-            alt.Tooltip("Costo:Q", title="Costo ($)", format="$,.2f"),
+            alt.Tooltip("Costo:Q", title="Desperdicio ($)", format="$,.2f"),
             alt.Tooltip("Eventos:Q", title="Eventos", format=",d")
         ]
     )
@@ -313,7 +313,7 @@ def mostrar_pagina():
             alt.Tooltip("Defecto:N", title="Defecto"),
             alt.Tooltip("Mes:N", title="Mes"),
             alt.Tooltip("Eventos:Q", title="Eventos", format=",d"),
-            alt.Tooltip("Costo:Q", title="Costo ($)", format="$,.2f")
+            alt.Tooltip("Costo:Q", title="Desperdicio ($)", format="$,.2f")
         ]
     )
 
@@ -344,27 +344,24 @@ def mostrar_pagina():
     )
 
     gb = GridOptionsBuilder.from_dataframe(df_tabla)
-    gb.configure_default_column(filter=True, sortable=True, resizable=True)
+    gb.configure_default_column(filter=True, sortable=True, resizable=True, cellStyle={"textAlign": "center"})
     gb.configure_column("Defecto", headerName="Tipo de Defecto", flex=2)
     gb.configure_column(
         "Costo",
-        headerName="Costo ($)",
+        headerName="Desperdicio ($)",
         flex=1,
-        type=["numericColumn"],
         valueFormatter=JsCode("function(params) { return '$' + Number(params.value).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }")
     )
     gb.configure_column(
         "Eventos",
         headerName="Eventos",
         flex=1,
-        type=["numericColumn"],
         valueFormatter=JsCode("function(params) { return Number(params.value).toLocaleString('en-US'); }")
     )
     gb.configure_column(
         "% Participación",
-        headerName="% del Costo",
+        headerName="% del Desperdicio",
         flex=1,
-        type=["numericColumn"],
         valueFormatter=JsCode("function(params) { return Number(params.value).toFixed(1) + '%'; }")
     )
 
@@ -384,6 +381,25 @@ def mostrar_pagina():
         }
     """)
 
+    custom_css = {
+        ".ag-header-cell": {
+            "display": "flex !important",
+            "align-items": "center !important",
+            "justify-content": "center !important"
+        },
+        ".ag-header-cell-text": {
+            "margin": "0 auto !important"
+        },
+        ".ag-cell": {
+            "text-align": "center !important",
+            "justify-content": "center !important"
+        },
+        ".ag-cell[col-id='Defecto']": {
+            "text-align": "left !important",
+            "justify-content": "flex-start !important"
+        }
+    }
+
     AgGrid(
         df_tabla,
         gridOptions=grid_options,
@@ -391,6 +407,8 @@ def mostrar_pagina():
         use_container_width=True,
         fit_columns_on_grid_load=False,
         allow_unsafe_jscode=True,
+        custom_css=custom_css,
         theme="alpine"
     )
+
 

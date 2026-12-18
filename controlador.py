@@ -71,10 +71,12 @@ def mostrar_menu():
     if "menu_navegacion" not in st.session_state:
         st.session_state["menu_navegacion"] = INDICADORES[0]
 
-    # Normaliza el valor actual quitando el prefijo visual
-    actual = str(st.session_state["menu_navegacion"]).replace("↳ ", "").strip()
-    if actual not in INDICADORES:
-        actual = INDICADORES[0]
+    # Sincroniza si algún botón externo (Panel de Control) cambió menu_navegacion
+    val_externo = str(st.session_state["menu_navegacion"]).replace("↳ ", "").strip()
+    if val_externo in INDICADORES:
+        st.session_state["vista_activa_persistente"] = val_externo
+
+    actual = st.session_state.get("vista_activa_persistente", INDICADORES[0])
 
     # Construye las opciones desplegando el subpanel en cascada bajo Merma
     opciones_menu = []
@@ -98,6 +100,24 @@ def mostrar_menu():
                 }
             </style>
         """, unsafe_allow_html=True)
+
+    def _al_cambiar_radio():
+        elegido = str(st.session_state.get("_radio_widget_nav", INDICADORES[0])).replace("↳ ", "").strip()
+        st.session_state["vista_activa_persistente"] = elegido
+        st.session_state["menu_navegacion"] = elegido
+
+    st.sidebar.radio(
+        "Selecciona un indicador",
+        options=opciones_menu,
+        index=idx_actual,
+        key="_radio_widget_nav",
+        on_change=_al_cambiar_radio
+    )
+
+    # Mantiene menu_navegacion siempre sincronizado con la vista activa
+    st.session_state["menu_navegacion"] = actual
+    return actual
+
 
     # Usa index explícito y callback para evitar que Streamlit reinicie al índice 0 al cambiar opciones
     def _actualizar_navegacion():
