@@ -68,15 +68,20 @@ def mostrar_menu():
     """Muestra la barra lateral con el menu de indicadores en cascada"""
     st.sidebar.title("Indicadores")
 
-    if "menu_navegacion" not in st.session_state:
-        st.session_state["menu_navegacion"] = INDICADORES[0]
+    if "vista_activa_persistente" not in st.session_state:
+        st.session_state["vista_activa_persistente"] = INDICADORES[0]
 
-    # Sincroniza si algún botón externo (Panel de Control) cambió menu_navegacion
-    val_externo = str(st.session_state["menu_navegacion"]).replace("↳ ", "").strip()
-    if val_externo in INDICADORES:
-        st.session_state["vista_activa_persistente"] = val_externo
+    # Detecta si un botón externo (Panel de Control) cambió menu_navegacion
+    if "menu_navegacion" in st.session_state:
+        val_externo = str(st.session_state["menu_navegacion"]).replace("↳ ", "").strip()
+        if val_externo in INDICADORES and val_externo != st.session_state["vista_activa_persistente"]:
+            st.session_state["vista_activa_persistente"] = val_externo
+            # Sincroniza el widget visual SOLO cuando el cambio vino de afuera
+            st.session_state["_radio_widget_nav"] = (
+                "↳ Defectos de Impresión" if val_externo == "Defectos de Impresión" else val_externo
+            )
 
-    actual = st.session_state.get("vista_activa_persistente", INDICADORES[0])
+    actual = st.session_state["vista_activa_persistente"]
 
     # Construye las opciones desplegando el subpanel en cascada bajo Merma
     opciones_menu = []
@@ -114,10 +119,8 @@ def mostrar_menu():
         on_change=_al_cambiar_radio
     )
 
-    # Mantiene menu_navegacion siempre sincronizado con la vista activa
     st.session_state["menu_navegacion"] = actual
     return actual
-
 
     # Usa index explícito y callback para evitar que Streamlit reinicie al índice 0 al cambiar opciones
     def _actualizar_navegacion():

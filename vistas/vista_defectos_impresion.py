@@ -97,6 +97,40 @@ def mostrar_pagina():
     from st_aggrid import AgGrid, GridOptionsBuilder
     from st_aggrid.shared import JsCode
 
+        # ─── ESTILOS Y ANIMACIÓN EN CASCADA PARA TARJETAS KPI ───
+    st.markdown("""
+        <style>
+        /* Compactar margen superior */
+        .block-container {
+            padding-top: 1rem !important;
+        }
+
+        /* Animación de caída suave para los números en las tarjetas KPI */
+        @keyframes caidaNumerosDefectos {
+            0% {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        /* Aplica la caída escalonada en las 3 tarjetas KPI */
+        div[data-testid="stHorizontalBlock"]:has(div[data-testid="stMetricValue"]) > div:nth-child(1) div[data-testid="stMetricValue"] {
+            animation: caidaNumerosDefectos 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.05s both;
+        }
+        div[data-testid="stHorizontalBlock"]:has(div[data-testid="stMetricValue"]) > div:nth-child(2) div[data-testid="stMetricValue"] {
+            animation: caidaNumerosDefectos 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.14s both;
+        }
+        div[data-testid="stHorizontalBlock"]:has(div[data-testid="stMetricValue"]) > div:nth-child(3) div[data-testid="stMetricValue"] {
+            animation: caidaNumerosDefectos 0.45s cubic-bezier(0.22, 1, 0.36, 1) 0.23s both;
+        }
+        </style>
+    """, unsafe_allow_html=True)
+
+
     st.title("🚫Defectos de Impresión")
     st.caption("Desglose operativo por causa de defecto, impacto económico y frecuencia de eventos")
 
