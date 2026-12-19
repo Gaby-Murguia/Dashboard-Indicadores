@@ -8,7 +8,11 @@ import os
 import sys
 import openpyxl
 import win32com.client as win32
-from lectores.lector_defectos import procesar_defectos_en_sesion
+from lectores.lector_desglose_merma import (
+    procesar_defectos_en_sesion,
+    procesar_defecto_maquina_en_sesion,
+)
+
 
 
 sys.path.append(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -115,8 +119,14 @@ def extraer_datos(ruta_origen, ruta_salida, anio=None):
             print(f"   ✅ {len(filas_datos)} filas copiadas")
             procesadas += 1
             
-        # Disparar automáticamente la actualización de Defectos de Impresión en el mismo archivo
+        # 1. Disparar automáticamente la actualización de Defectos de Impresión en el mismo archivo
         procesar_defectos_en_sesion(libro_origen, wb_resumen, hojas_comunes)
+
+        # 2. Segunda tabla en cadena: Defectos de Impresión (Cols G:I)
+        procesar_defectos_en_sesion(libro_origen, wb_resumen, hojas_comunes)
+
+        # 3. Tercera tabla en cadena: Defecto por Máquina (Cols K:N)
+        procesar_defecto_maquina_en_sesion(libro_origen, wb_resumen, hojas_comunes)
         
         print("\n💾 Guardando cambios...")
         wb_resumen.save(ruta_salida)

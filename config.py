@@ -36,6 +36,7 @@ INDICADORES = [
     "Panel de Control",
     "Merma",
     "Defectos de Impresión",
+    "Defecto por Maquina",
     "Tiempos de Paros",
 ]
 
@@ -93,3 +94,18 @@ COL_INICIO_BUSQUEDA_DEFECTOS = 66   # Columna BN = 66
 COL_FIN_BUSQUEDA_DEFECTOS = 85
 FILA_INICIO_DEFECTOS_DESTINO = 2    # Fila 2 (debajo de encabezados en Fila 1)
 COL_INICIO_DEFECTOS_DESTINO = 7     # Columna G = 7 (G=Defecto, H=Costo, I=Eventos)
+
+# ==================================================
+# CONFIGURACIÓN — LECTOR DE DEFECTO POR MÁQUINA
+# ==================================================
+FILA_ENCABEZADOS_MAQUINA_ORIGEN = 1
+COLUMNA_LIMITE_BUSQUEDA_MAQUINA = "Supervisores"
+COLUMNAS_OBJETIVO_MAQUINA = [
+    "# MAQUINA",
+    "Producto",
+    "N. Tintas",
+    "Problema Principal"
+]
+FILA_INICIO_MAQUINA_DESTINO = 2     # Fila 2 en resumen (debajo de K1:N1)
+COL_INICIO_MAQUINA_DESTINO = 11     # Columna K = 11 (K=# MAQUINA, L=Producto, M=N. Tintas, N=Problema Principal)
+
