@@ -225,7 +225,7 @@ def mostrar_pagina():
     with k1:
         st.metric(
             label=f"💰 Desperdicio — {etiqueta_maquina} ({etiqueta_periodo})",
-            value=f"${total_desp:,.2f}",
+            value=f"${total_desp:,.0f}",
             delta=f"{total_eventos:,} eventos registrados",
             delta_color="off"
         )
@@ -233,14 +233,14 @@ def mostrar_pagina():
         st.metric(
             label="🏭 Máquina Mayor Impacto ($)",
             value=maq_critica,
-            delta=f"${desp_maq_critica:,.2f} ({ev_maq_critica} ev.)",
+            delta=f"${desp_maq_critica:,.0f} ({ev_maq_critica} ev.)",
             delta_color="inverse"
         )
     with k3:
         st.metric(
             label="⚠️ Defecto Mayor Impacto ($)",
             value=prob_top,
-            delta=f"${desp_prob_top:,.2f} ({ev_prob_top} ev.)",
+            delta=f"${desp_prob_top:,.0f} ({ev_prob_top} ev.)",
             delta_color="inverse"
         )
 
@@ -288,7 +288,7 @@ def mostrar_pagina():
                 color=alt.Color("ColorBarra:N", scale=None),
                 tooltip=[
                     alt.Tooltip("Máquina:N", title="Máquina"),
-                    alt.Tooltip("Desperdicio:Q", title="$ Desperdicio", format="$,.2f"),
+                    alt.Tooltip("Desperdicio:Q", title="$ Desperdicio", format="$,.0f"),
                     alt.Tooltip("Eventos:Q", title="Eventos", format=",d")
                 ]
             )
@@ -342,7 +342,7 @@ def mostrar_pagina():
                 y=alt.Y("Problema Principal:N", sort="-x", title="Defecto / Problema"),
                 tooltip=[
                     alt.Tooltip("Problema Principal:N", title="Defecto"),
-                    alt.Tooltip("Desperdicio:Q", title="$ Desperdicio", format="$,.2f"),
+                    alt.Tooltip("Desperdicio:Q", title="$ Desperdicio", format="$,.0f"),
                     alt.Tooltip("Eventos:Q", title="Eventos", format=",d")
                 ]
             )
@@ -383,7 +383,7 @@ def mostrar_pagina():
         flex=1.2,
         valueFormatter=JsCode("""
             function(p) {
-                return p.value == null ? '' : '$' + Number(p.value).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+                return p.value == null ? '' : '$' + Number(p.value).toLocaleString('en-US', {minimumFractionDigits: 0, maximumFractionDigits: 0});
             }
         """)
     )

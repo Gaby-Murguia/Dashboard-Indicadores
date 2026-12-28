@@ -196,7 +196,7 @@ def mostrar_pagina():
     with k1:
         st.metric(
             label=f"💰 $ Desperdicio Total de Defectos ({etiqueta_periodo})",
-            value=f"${total_costo:,.2f}"
+            value=f"${total_costo:,.0f}"
         )
     with k2:
         st.metric(
@@ -235,7 +235,7 @@ def mostrar_pagina():
             ),
             tooltip=[
                 alt.Tooltip("Defecto:N", title="Defecto"),
-                alt.Tooltip("Costo:Q", title="Desperdicio ($)", format="$,.2f"),
+                alt.Tooltip("Costo:Q", title="Desperdicio ($)", format="$,.0f"),
                 alt.Tooltip("Eventos:Q", title="Eventos", format=",d")
             ]
         )
@@ -319,7 +319,7 @@ def mostrar_pagina():
         tooltip=[
             alt.Tooltip("Defecto:N", title="Defecto"),
             alt.Tooltip("Mes:N", title="Mes"),
-            alt.Tooltip("Costo:Q", title="Desperdicio ($)", format="$,.2f"),
+            alt.Tooltip("Costo:Q", title="Desperdicio ($)", format="$,.0f"),
             alt.Tooltip("Eventos:Q", title="Eventos", format=",d")
         ]
     )
@@ -347,7 +347,7 @@ def mostrar_pagina():
             alt.Tooltip("Defecto:N", title="Defecto"),
             alt.Tooltip("Mes:N", title="Mes"),
             alt.Tooltip("Eventos:Q", title="Eventos", format=",d"),
-            alt.Tooltip("Costo:Q", title="Desperdicio ($)", format="$,.2f")
+            alt.Tooltip("Costo:Q", title="Desperdicio ($)", format="$,.0f")
         ]
     )
 
@@ -384,7 +384,7 @@ def mostrar_pagina():
         "Costo",
         headerName="Desperdicio ($)",
         flex=1,
-        valueFormatter=JsCode("function(params) { return '$' + Number(params.value).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}); }")
+        valueFormatter=JsCode("function(params) { return '$' + Number(params.value).toLocaleString('en-US', {minimumFractionDigits: 0, maximumFractionDigits: 0}); }")
     )
     gb.configure_column(
         "Eventos",
