@@ -131,7 +131,7 @@ def mostrar_pagina():
     """, unsafe_allow_html=True)
 
 
-    st.title("🚫Defectos de Impresión")
+    st.title("⚠️Defectos de Impresión")
     st.caption("Desglose operativo por causa de defecto, impacto económico y frecuencia de eventos")
 
     archivos = listar_archivos_defectos()
@@ -401,6 +401,39 @@ def mostrar_pagina():
 
         # ─── A PARTIR DE AQUÍ REEMPLAZAS EL BLOQUE FINAL DE AgGrid(...) ───
     grid_options = gb.build()
+    grid_options["localeText"] = {
+    "equals": "Igual a",
+    "notEqual": "Distinto de",
+    "lessThan": "Menor que",
+    "greaterThan": "Mayor que",
+    "lessThanOrEqual": "Menor o igual que",
+    "greaterThanOrEqual": "Mayor o igual que",
+    "contains": "Contiene",
+    "notContains": "No contiene",
+    "startsWith": "Comienza con",
+    "endsWith": "Termina con",
+    "andCondition": "Y",
+    "orCondition": "O",
+    "applyFilter": "Aplicar filtro",
+    "resetFilter": "Restablecer",
+    "filterOoo": "Buscar...",
+    "noMatches": "Sin coincidencias",
+    "selectAll": "Seleccionar todo",
+    "searchOoo": "Buscar...",
+    "loadingOoo": "Cargando...",
+    "blanks": "Valores vacíos",
+    "filter": "Filtrar",
+    "columns": "Columnas",
+    "pinColumn": "Anclar columna",
+    "autosizeThisColumn": "Ajustar esta columna",
+    "autosizeAllColumns": "Ajustar todas las columnas",
+    "resetColumns": "Restablecer columnas",
+    "pinLeft": "Anclar a la izquierda",
+    "pinRight": "Anclar a la derecha",
+    "unpin": "Desanclar",
+    "group": "Agrupar por esta columna"
+}
+
     grid_options["suppressColumnResize"] = True
 
     # Ajuste responsivo automático al abrir o cerrar la barra lateral
@@ -437,12 +470,14 @@ def mostrar_pagina():
     AgGrid(
         df_tabla,
         gridOptions=grid_options,
-        height=360,
+        height=390,
         use_container_width=True,
         fit_columns_on_grid_load=False,
         allow_unsafe_jscode=True,
         custom_css=custom_css,
+        locale_text=grid_options["localeText"],
         theme="alpine"
     )
+
 
 

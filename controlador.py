@@ -10,17 +10,21 @@ def cargar_vista(nombre_vista: str):
     cambio_de_vista = st.session_state.get("vista_anterior") != nombre_vista
 
     if cambio_de_vista:
+            if cambio_de_vista:
         # Reinicia filtros de Merma
-        st.session_state.pop("idx_archivo_merma", None)
-        st.session_state.pop("idx_mes_3d", None)
-        st.session_state.pop("archivo_mes_3d_ref", None)
-        # Reinicia filtros de Defectos de Impresión
-        st.session_state.pop("def_anio", None)
-        st.session_state.pop("def_mes", None)
-        st.session_state["forzar_ultimo_mes"] = True
-        st.session_state["vista_anterior"] = nombre_vista
-        st.session_state.pop("merma_anio", None)
-        st.session_state.pop("merma_mes", None)
+                st.session_state.pop("merma_anio", None)
+                st.session_state.pop("merma_mes", None)
+                # Reinicia filtros de Defectos de Impresión
+                st.session_state.pop("def_anio", None)
+                st.session_state.pop("def_mes", None)
+                # Reinicia filtros de Defecto por Máquina
+                st.session_state.pop("maq_anio", None)
+                st.session_state.pop("maq_mes", None)
+                st.session_state.pop("maq_filtro_equipo", None)
+
+                st.session_state["forzar_ultimo_mes"] = True
+                st.session_state["vista_anterior"] = nombre_vista
+
 
 
     # 1. Primero renderiza la vista seleccionada
@@ -33,8 +37,10 @@ def cargar_vista(nombre_vista: str):
     elif nombre_vista == "Defectos de Impresión":
         from vistas.vista_defectos_impresion import mostrar_pagina
         mostrar_pagina()
-    else:
-        st.info(f"Vista '{nombre_vista}' en construccion")
+    elif nombre_vista == "Defecto por Maquina":
+        from vistas.vista_defecto_maquina import mostrar_pagina
+        mostrar_pagina()
+
 
     # 2. Después de renderizar, sube el scroll de todos los contenedores al inicio
     if cambio_de_vista:
@@ -83,28 +89,37 @@ def mostrar_menu():
 
     actual = st.session_state["vista_activa_persistente"]
 
-    # Construye las opciones desplegando el subpanel en cascada bajo Merma
+    SUBPANELES_MERMA = ("Defectos de Impresión", "Defecto por Maquina")
+    mapa_etiquetas_sub = {
+        "Defectos de Impresión": "↳ Defectos de Impresión",
+        "Defecto por Maquina": "↳ Defecto por Maquina",
+    }
+
+    # Construye las opciones desplegando ambos subpaneles en cascada bajo Merma
     opciones_menu = []
     for item in INDICADORES:
-        if item == "Defectos de Impresión":
+        if item in SUBPANELES_MERMA:
             continue
         opciones_menu.append(item)
 
-        if item == "Merma" and actual in ("Merma", "Defectos de Impresión"):
+        if item == "Merma" and (actual == "Merma" or actual in SUBPANELES_MERMA):
             opciones_menu.append("↳ Defectos de Impresión")
+            opciones_menu.append("↳ Defecto por Maquina")
 
-    valor_radio = "↳ Defectos de Impresión" if actual == "Defectos de Impresión" else actual
+    valor_radio = mapa_etiquetas_sub.get(actual, actual)
     idx_actual = opciones_menu.index(valor_radio) if valor_radio in opciones_menu else 0
 
-    if actual in ("Merma", "Defectos de Impresión"):
+    if actual == "Merma" or actual in SUBPANELES_MERMA:
         st.sidebar.markdown("""
             <style>
-                [data-testid="stSidebar"] div[role="radiogroup"] > div:nth-child(3) {
+                [data-testid="stSidebar"] div[role="radiogroup"] > div:nth-child(3),
+                [data-testid="stSidebar"] div[role="radiogroup"] > div:nth-child(4) {
                     margin-left: 26px !important;
                     transition: margin-left 0.2s ease;
                 }
             </style>
         """, unsafe_allow_html=True)
+
 
     def _al_cambiar_radio():
         elegido = str(st.session_state.get("_radio_widget_nav", INDICADORES[0])).replace("↳ ", "").strip()

@@ -207,7 +207,7 @@ def procesar_defecto_maquina_en_sesion(libro_origen, wb_resumen, hojas_comunes):
                     filas_datos.append(vals_extraidos)
 
         hoja_destino = wb_resumen[nombre_hoja]
-        _limpiar_rango_destino(hoja_destino, FILA_INICIO_MAQUINA_DESTINO, COL_INICIO_MAQUINA_DESTINO, 4)
+        _limpiar_rango_destino(hoja_destino, FILA_INICIO_MAQUINA_DESTINO, COL_INICIO_MAQUINA_DESTINO, 5)
 
         if not filas_datos:
             print(f"   ⚠️ [{nombre_hoja}] Sin registros de Defecto por Máquina")

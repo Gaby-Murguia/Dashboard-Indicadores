@@ -104,7 +104,8 @@ COLUMNAS_OBJETIVO_MAQUINA = [
     "# MAQUINA",
     "Producto",
     "N. Tintas",
-    "Problema Principal"
+    "Problema Principal",
+    "$ Desperdicio"
 ]
 FILA_INICIO_MAQUINA_DESTINO = 2     # Fila 2 en resumen (debajo de K1:N1)
 COL_INICIO_MAQUINA_DESTINO = 11     # Columna K = 11 (K=# MAQUINA, L=Producto, M=N. Tintas, N=Problema Principal)
