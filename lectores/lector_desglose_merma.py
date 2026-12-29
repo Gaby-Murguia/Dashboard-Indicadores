@@ -196,13 +196,15 @@ def procesar_defecto_maquina_en_sesion(libro_origen, wb_resumen, hojas_comunes):
                 val_celda = fila_vals[idx_col] if idx_col < len(fila_vals) else None
                 vals_extraidos.append(val_celda)
 
-            if all(v is None or str(v).strip() == "" for v in vals_extraidos):
+            maquina_val = vals_extraidos[0]
+            maquina_txt = str(maquina_val).strip() if maquina_val is not None else ""
+
+            if maquina_txt == "":
                 filas_vacias += 1
                 if filas_vacias >= 3:
                     break
             else:
                 filas_vacias = 0
-                maquina_txt = str(vals_extraidos[0]).strip() if vals_extraidos[0] is not None else ""
                 if "totales" not in maquina_txt.lower():
                     filas_datos.append(vals_extraidos)
 

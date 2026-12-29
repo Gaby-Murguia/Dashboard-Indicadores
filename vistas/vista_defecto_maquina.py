@@ -57,14 +57,14 @@ def cargar_datos_defecto_maquina(ruta_archivo, marca_tiempo):
                 problema = ws.cell(row=fila, column=COL_INICIO_MAQUINA_DESTINO + 3).value
                 desperdicio = ws.cell(row=fila, column=COL_INICIO_MAQUINA_DESTINO + 4).value
 
-                vals = [maquina, producto, tintas, problema, desperdicio]
-                if all(v is None or str(v).strip() == "" for v in vals):
+                # Reemplaza el bloque de 'vals = [...]' y 'maq_txt' por esto:
+                if maquina is None or str(maquina).strip() == "":
                     vacias += 1
                     fila += 1
                     continue
 
                 vacias = 0
-                maq_txt = str(maquina).strip() if maquina is not None else "Sin Máquina"
+                maq_txt = str(maquina).strip()
                 if "dli" in maq_txt.lower():
                     maq_txt = "DLI"
 
@@ -186,7 +186,15 @@ def mostrar_pagina():
         df_periodo = df[df["Mes"] == mes_sel].copy()
         etiqueta_periodo = mes_sel
 
-    maquinas_disp = ["Todas las Máquinas"] + sorted(df_periodo["Máquina"].unique().tolist())
+    def _orden_maquina(valor):
+        s = str(valor).strip()
+        return (0, int(s), "") if s.isdigit() else (1, 0, s.lower())
+
+    maquinas_disp = ["Todas las Máquinas"] + sorted(
+        df_periodo["Máquina"].unique().tolist(),
+        key=_orden_maquina
+    )
+
     with col_maq:
         maq_sel = st.selectbox("🏭 Filtrar por Máquina", maquinas_disp, key="maq_filtro_equipo")
 

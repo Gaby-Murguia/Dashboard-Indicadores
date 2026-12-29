@@ -208,7 +208,7 @@ def mostrar_pagina():
     df_sup_act["$ Desperdicio"] = pd.to_numeric(df_sup_act["$ Desperdicio"], errors="coerce").fillna(0)
     df_sup_act["Costo Directo"] = pd.to_numeric(df_sup_act["Costo Directo"], errors="coerce").fillna(0)
 
-    st.subheader(f"⚠️ % de Merma por Supervisor — {etiqueta_periodo}")
+    st.subheader(f"🛑 % de Merma por Supervisor — {etiqueta_periodo}")
 
     supervisores_cfg = [
         {"clave": "jose luis", "etiqueta": "José Luis (A)", "frente": "#2e9e5b", "lado": "#1e6e3e", "tope": "#52c47f"},

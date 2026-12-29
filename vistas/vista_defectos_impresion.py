@@ -131,7 +131,7 @@ def mostrar_pagina():
     """, unsafe_allow_html=True)
 
 
-    st.title("⚠️Defectos de Impresión")
+    st.title("⭕Defectos de Impresión")
     st.caption("Desglose operativo por causa de defecto, impacto económico y frecuencia de eventos")
 
     archivos = listar_archivos_defectos()
